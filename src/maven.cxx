@@ -435,7 +435,7 @@ toolkit::result<std::filesystem::path> kompose::MavenCoordinate::resolve_file_di
                 Group,
                 Artifact,
                 Version,
-                Classifier.value_or({}),
+                Classifier.value_or(std::string{}),
                 *Packaging,
                 filename);
         if (Classifier)
