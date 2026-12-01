@@ -36,6 +36,8 @@ namespace kompose
 
         [[nodiscard]] std::filesystem::path locate() const;
 
+        [[nodiscard]] std::string format() const;
+
         [[nodiscard]] std::string get_filename(const std::string &extension) const;
         [[nodiscard]] std::string get_filename(const std::string &classifier, const std::string &extension) const;
 
@@ -65,7 +67,7 @@ namespace kompose
         std::string Artifact;
         std::string Version;
         std::optional<std::string> Classifier;
-        std::optional<std::string> Packaging;
+        std::string Packaging = "jar";
     };
 
     enum class MavenDependencyScope : uint8_t
@@ -133,7 +135,7 @@ namespace kompose
         std::optional<std::string> Artifact;
         std::optional<std::string> Version;
 
-        std::optional<std::string> Packaging;
+        std::string Packaging = "jar";
 
         std::vector<std::string> Modules;
 
