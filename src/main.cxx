@@ -114,18 +114,6 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
         {
             auto &source_set = module[source_set_id];
 
-            for (const auto &module_id : project_config.Dependencies.Common.Modules)
-                if (const auto *dependency = module_by_id(project, module_id))
-                {
-                    source_set.Compile.Modules.insert(dependency);
-                    source_set.Runtime.Modules.insert(dependency);
-                }
-            for (const auto &coordinate : project_config.Dependencies.Common.Maven)
-            {
-                source_set.Compile.Maven.insert(coordinate);
-                source_set.Runtime.Maven.insert(coordinate);
-            }
-
             for (const auto &module_id : project_config.Dependencies.Compile.Modules)
                 if (const auto *dependency = module_by_id(project, module_id))
                     source_set.Compile.Modules.insert(dependency);
@@ -138,18 +126,6 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
             for (const auto &coordinate : project_config.Dependencies.Runtime.Maven)
                 source_set.Runtime.Maven.insert(coordinate);
 
-            for (const auto &module_id : module_config.Dependencies.Common.Modules)
-                if (const auto *dependency = module_by_id(project, module_id))
-                {
-                    source_set.Compile.Modules.insert(dependency);
-                    source_set.Runtime.Modules.insert(dependency);
-                }
-            for (const auto &coordinate : module_config.Dependencies.Common.Maven)
-            {
-                source_set.Compile.Maven.insert(coordinate);
-                source_set.Runtime.Maven.insert(coordinate);
-            }
-
             for (const auto &module_id : module_config.Dependencies.Compile.Modules)
                 if (const auto *dependency = module_by_id(project, module_id))
                     source_set.Compile.Modules.insert(dependency);
@@ -161,18 +137,6 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
                     source_set.Runtime.Modules.insert(dependency);
             for (const auto &coordinate : module_config.Dependencies.Runtime.Maven)
                 source_set.Runtime.Maven.insert(coordinate);
-
-            for (const auto &module_id : source_set_config.Dependencies.Common.Modules)
-                if (const auto *dependency = module_by_id(project, module_id))
-                {
-                    source_set.Compile.Modules.insert(dependency);
-                    source_set.Runtime.Modules.insert(dependency);
-                }
-            for (const auto &coordinate : source_set_config.Dependencies.Common.Maven)
-            {
-                source_set.Compile.Maven.insert(coordinate);
-                source_set.Runtime.Maven.insert(coordinate);
-            }
 
             for (const auto &module_id : source_set_config.Dependencies.Compile.Modules)
                 if (const auto *dependency = module_by_id(project, module_id))
