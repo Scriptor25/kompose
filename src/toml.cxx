@@ -127,8 +127,7 @@ bool data::serializer<toml::node, kompose::ProjectConfig>::from_data(
 
     ok &= from_data_opt(repositories["maven"], value.Repositories.Maven);
 
-    ok &= from_data_opt(dependencies, value.Dependencies.Common);
-    ok &= from_data_opt(dependencies["compile"], value.Dependencies.Compile);
+    ok &= from_data_opt(dependencies, value.Dependencies.Compile);
     ok &= from_data_opt(dependencies["runtime"], value.Dependencies.Runtime);
 
     ok &= from_data_opt(node["compiler"], value.CompilerConfig);
@@ -157,8 +156,7 @@ bool data::serializer<toml::node, kompose::ModuleConfig>::from_data(
     ok &= artifact["name"] >> value.Artifact.Name;
     ok &= artifact["version"] >> value.Artifact.Version;
 
-    ok &= from_data_opt(dependencies, value.Dependencies.Common);
-    ok &= from_data_opt(dependencies["compile"], value.Dependencies.Compile);
+    ok &= from_data_opt(dependencies, value.Dependencies.Compile);
     ok &= from_data_opt(dependencies["runtime"], value.Dependencies.Runtime);
 
     ok &= from_data_opt(sources, value.SourceSets);
@@ -210,8 +208,7 @@ bool data::serializer<toml::node, kompose::SourceSetConfig>::from_data(
 
     auto ok = true;
 
-    ok &= from_data_opt(dependencies, value.Dependencies.Common);
-    ok &= from_data_opt(dependencies["compile"], value.Dependencies.Compile);
+    ok &= from_data_opt(dependencies, value.Dependencies.Compile);
     ok &= from_data_opt(dependencies["runtime"], value.Dependencies.Runtime);
 
     ok &= from_data_opt(node["compiler"], value.CompilerConfig);
@@ -260,6 +257,13 @@ bool data::serializer<toml::node, kompose::MavenCoordinate>::from_data(
             value.Version = std::move(segments[2]);
             value.Classifier = std::move(segments[3]);
             break;
+        case 5:
+            value.Group = std::move(segments[0]);
+            value.Artifact = std::move(segments[1]);
+            value.Version = std::move(segments[2]);
+            value.Classifier = segments[3].empty() ? std::nullopt : std::optional(std::move(segments[3]));
+            value.Packaging = std::move(segments[4]);
+            break;
         default:
             return false;
         }
@@ -276,6 +280,7 @@ bool data::serializer<toml::node, kompose::MavenCoordinate>::from_data(
     ok &= node["artifact"] >> value.Artifact;
     ok &= node["version"] >> value.Version;
     ok &= node["classifier"] >> value.Classifier;
+    ok &= node["packaging"] >> value.Packaging;
 
     return ok;
 }

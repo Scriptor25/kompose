@@ -92,9 +92,10 @@ toolkit::result<kompose::MavenCoordinate> kompose::MavenDocument::GetCoordinate(
 
     return MavenCoordinate
     {
-        .Group    = std::move(group),
-        .Artifact = std::move(artifact),
-        .Version  = std::move(version),
+        .Group     = std::move(group),
+        .Artifact  = std::move(artifact),
+        .Version   = std::move(version),
+        .Packaging = Packaging,
     };
 }
 
@@ -319,7 +320,8 @@ bool kompose::MavenCoordinate::operator==(const MavenCoordinate &other) const
     return Group == other.Group
            && Artifact == other.Artifact
            && Version == other.Version
-           && Classifier == other.Classifier;
+           && Classifier == other.Classifier
+           && Packaging == other.Packaging;
 }
 
 std::filesystem::path kompose::MavenCoordinate::locate() const
@@ -333,6 +335,17 @@ std::filesystem::path kompose::MavenCoordinate::locate() const
     path /= Version;
 
     return path;
+}
+
+std::string kompose::MavenCoordinate::format() const
+{
+    return std::format(
+        "{}:{}:{}:{}:{}",
+        Group,
+        Artifact,
+        Version,
+        Classifier.value_or(std::string{}),
+        Packaging);
 }
 
 std::string kompose::MavenCoordinate::get_filename(const std::string &extension) const
@@ -356,7 +369,11 @@ toolkit::result<std::filesystem::path> kompose::MavenCoordinate::resolve_file_di
     auto local_path = project.Path / "repository" / path;
 
     if (std::filesystem::exists(local_path))
+    {
+        if (resolved)
+            *resolved = true;
         return local_path;
+    }
 
     if (std::error_code ec; std::filesystem::create_directories(local_path.parent_path(), ec), ec)
         return toolkit::make_error(
@@ -408,40 +425,37 @@ toolkit::result<std::filesystem::path> kompose::MavenCoordinate::resolve_file_di
                 .body     = nullptr,
             },
             response); !res)
+        {
+            stream.close();
+            std::filesystem::remove(local_path);
             return res;
+        }
 
         if (response.code == http::status_code::not_found)
+        {
+            stream.close();
+            std::filesystem::remove(local_path);
             continue;
+        }
 
         if (!http::is_success(response.code))
+        {
+            stream.close();
+            std::filesystem::remove(local_path);
             return toolkit::make_error(
                 "failed to get file '{}' from repository '{}': {} ({})",
                 path.string(),
                 repository,
                 response.message,
                 response.code);
+        }
 
         file_resolved = true;
         break;
     }
 
     if (!resolved && !file_resolved)
-    {
-        if (Classifier)
-            return toolkit::make_error(
-                "failed to resolve maven coordinate '{}:{}:{}:{}' ({})",
-                Group,
-                Artifact,
-                Version,
-                *Classifier,
-                filename);
-        return toolkit::make_error(
-            "failed to resolve maven coordinate '{}:{}:{}' ({})",
-            Group,
-            Artifact,
-            Version,
-            filename);
-    }
+        return toolkit::make_error("failed to resolve '{}' ({})", format(), filename);
 
     if (resolved)
         *resolved = file_resolved;
@@ -451,26 +465,18 @@ toolkit::result<std::filesystem::path> kompose::MavenCoordinate::resolve_file_di
 toolkit::result<std::filesystem::path> kompose::MavenCoordinate::resolve_file(
     const Project &project,
     const http::client &client,
-    const bool classifier,
+    const bool with_classifier,
     const std::string &extension,
     bool *resolved) const
 {
-    const auto filename = classifier && Classifier ? get_filename(*Classifier, extension) : get_filename(extension);
+    const auto filename = with_classifier && Classifier
+                              ? get_filename(*Classifier, extension)
+                              : get_filename(extension);
 
     return resolve_file_direct(project, client, filename, resolved);
 }
 
-toolkit::result<std::filesystem::path> kompose::MavenCoordinate::resolve_file(
-    const Project &project,
-    const http::client &client,
-    const char *classifier,
-    const std::string &extension,
-    bool *resolved) const
-{
-    return resolve_file(project, client, std::string(classifier), extension, resolved);
-}
-
-toolkit::result<std::filesystem::path> kompose::MavenCoordinate::resolve_file(
+toolkit::result<std::filesystem::path> kompose::MavenCoordinate::resolve_file_ex(
     const Project &project,
     const http::client &client,
     const std::string &classifier,
@@ -485,7 +491,12 @@ toolkit::result<kompose::MavenDocument> kompose::MavenCoordinate::resolve_pom(
     const http::client &client) const
 {
     std::filesystem::path local_path;
-    if (auto res = resolve_file(project, client, false, "pom") >> local_path; !res)
+    if (auto res = resolve_file(
+                       project,
+                       client,
+                       false,
+                       "pom"
+                   ) >> local_path; !res)
         return res;
 
     std::ifstream stream(local_path, std::ios::binary);
@@ -526,23 +537,49 @@ toolkit::result<std::unordered_set<std::filesystem::path>> kompose::resolve(
     if (progress)
         progress(paths.size(), tree.size());
 
+    bool resolved;
+    std::filesystem::path local_path;
+
+    std::unordered_set<MavenCoordinate> missing;
+    
     for (const auto &coordinate : tree)
     {
-        std::filesystem::path local_path;
-        if (auto res = coordinate.resolve_file(
-                           project,
-                           client,
-                           true,
-                           "jar"
-                       ) >> local_path; !res)
-            return res;
+        auto packaging = coordinate.Packaging;
 
-        paths.insert(local_path);
+        if (packaging != "pom")
+        {
+            if (auto res = coordinate.resolve_file(
+                            project,
+                            client,
+                            true,
+                            packaging,
+                            &resolved
+                        ) >> local_path; !res)
+                return res;
+
+            if (resolved)
+                paths.insert(local_path);
+            else
+            {
+                if (auto res = coordinate.resolve_file(
+                                    project,
+                                    client,
+                                    true,
+                                    "jar",
+                                    &resolved
+                                ) >> local_path; !res)
+                    return res;
+
+                if (resolved)
+                    paths.insert(local_path);
+                else
+                    missing.insert(coordinate);
+            }
+        }
 
         if (with_sources)
         {
-            bool resolved;
-            if (auto res = coordinate.resolve_file(
+            if (auto res = coordinate.resolve_file_ex(
                                project,
                                client,
                                "sources",
@@ -550,15 +587,25 @@ toolkit::result<std::unordered_set<std::filesystem::path>> kompose::resolve(
                                &resolved
                            ) >> local_path; !res)
                 return res;
-
-            (void) resolved;
         }
 
         if (progress)
             progress(paths.size(), tree.size());
     }
 
-    return paths;
+    if (missing.empty())
+        return paths;
+
+    std::string missing_string;
+    for (auto it = missing.begin(); it != missing.end(); ++it)
+    {
+        if (it != missing.begin())
+            missing_string += ", ";
+        
+        missing_string += "'" + it->format() + "'";
+    }
+
+    return toolkit::make_error("failed to resolve {}", missing_string);
 }
 
 toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_tree(
@@ -678,6 +725,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
                     && source.Version == coordinate.Version)
                 {
                     coordinate.Classifier = source.Classifier;
+                    coordinate.Packaging = source.Packaging;
                     tree.insert(coordinate);
                     any = true;
                 }

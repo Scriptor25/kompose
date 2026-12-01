@@ -114,18 +114,6 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
         {
             auto &source_set = module[source_set_id];
 
-            for (const auto &module_id : project_config.Dependencies.Common.Modules)
-                if (const auto *dependency = module_by_id(project, module_id))
-                {
-                    source_set.Compile.Modules.insert(dependency);
-                    source_set.Runtime.Modules.insert(dependency);
-                }
-            for (const auto &coordinate : project_config.Dependencies.Common.Maven)
-            {
-                source_set.Compile.Maven.insert(coordinate);
-                source_set.Runtime.Maven.insert(coordinate);
-            }
-
             for (const auto &module_id : project_config.Dependencies.Compile.Modules)
                 if (const auto *dependency = module_by_id(project, module_id))
                     source_set.Compile.Modules.insert(dependency);
@@ -138,18 +126,6 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
             for (const auto &coordinate : project_config.Dependencies.Runtime.Maven)
                 source_set.Runtime.Maven.insert(coordinate);
 
-            for (const auto &module_id : module_config.Dependencies.Common.Modules)
-                if (const auto *dependency = module_by_id(project, module_id))
-                {
-                    source_set.Compile.Modules.insert(dependency);
-                    source_set.Runtime.Modules.insert(dependency);
-                }
-            for (const auto &coordinate : module_config.Dependencies.Common.Maven)
-            {
-                source_set.Compile.Maven.insert(coordinate);
-                source_set.Runtime.Maven.insert(coordinate);
-            }
-
             for (const auto &module_id : module_config.Dependencies.Compile.Modules)
                 if (const auto *dependency = module_by_id(project, module_id))
                     source_set.Compile.Modules.insert(dependency);
@@ -161,18 +137,6 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
                     source_set.Runtime.Modules.insert(dependency);
             for (const auto &coordinate : module_config.Dependencies.Runtime.Maven)
                 source_set.Runtime.Maven.insert(coordinate);
-
-            for (const auto &module_id : source_set_config.Dependencies.Common.Modules)
-                if (const auto *dependency = module_by_id(project, module_id))
-                {
-                    source_set.Compile.Modules.insert(dependency);
-                    source_set.Runtime.Modules.insert(dependency);
-                }
-            for (const auto &coordinate : source_set_config.Dependencies.Common.Maven)
-            {
-                source_set.Compile.Maven.insert(coordinate);
-                source_set.Runtime.Maven.insert(coordinate);
-            }
 
             for (const auto &module_id : source_set_config.Dependencies.Compile.Modules)
                 if (const auto *dependency = module_by_id(project, module_id))
@@ -297,6 +261,7 @@ static void task_help()
     std::cout << "options:" << std::endl;
     std::cout << " --project, -p <directory>    specify the project directory" << std::endl;
     std::cout << " --fat,     -f                specify if a fat jar should be generated when packaging" << std::endl;
+    std::cout << " --progress, -r               specify if the resolve progress should be printed via stdout" << std::endl;
 
     std::cout << std::endl;
     std::cout << "tasks:" << std::endl;
@@ -365,6 +330,31 @@ static void task_model(const kompose::Project &project)
             case kompose::MavenResolveScope::ResolveAll:
                 coordinates.insert(source_set->Compile.Maven.begin(), source_set->Compile.Maven.end());
                 coordinates.insert(source_set->Runtime.Maven.begin(), source_set->Runtime.Maven.end());
+                break;
+            }
+            
+            switch (scope)
+            {
+            case kompose::MavenResolveScope::Compile:
+            case kompose::MavenResolveScope::ResolveCompile:
+            case kompose::MavenResolveScope::ResolveAll:
+            {
+                const auto &kotlin_home = source_set->Compiler.Common.KotlinHome;
+                const auto &kotlin_version = source_set->Compiler.Common.KotlinVersion;
+
+                if (!kotlin_home && kotlin_version)
+                {
+                    const kompose::MavenCoordinate compiler_coordinate
+                    {
+                        .Group    = "org.jetbrains.kotlin",
+                        .Artifact = "kotlin-compiler-embeddable",
+                        .Version  = *kotlin_version,
+                    };
+                    coordinates.insert(compiler_coordinate);
+                }
+                break;
+            }
+            default:
                 break;
             }
         }
