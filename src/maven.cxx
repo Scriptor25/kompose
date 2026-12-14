@@ -655,7 +655,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
         {
             const auto &coordinate = queue.front();
 
-            if (!visited.insert(std::format("{}:{}", coordinate.Group, coordinate.Artifact)).second)
+            if (!visited.insert(std::format("{}:{}:{}", coordinate.Group, coordinate.Artifact, coordinate.Version)).second)
                 continue;
 
             MavenDocument document;
