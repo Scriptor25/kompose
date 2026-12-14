@@ -528,7 +528,6 @@ toolkit::result<std::unordered_set<std::filesystem::path>> kompose::resolve(
                        client,
                        scope,
                        coordinates,
-                       false,
                        progress
                    ) >> tree; !res)
         return res;
@@ -542,7 +541,7 @@ toolkit::result<std::unordered_set<std::filesystem::path>> kompose::resolve(
     std::filesystem::path local_path;
 
     std::unordered_set<MavenCoordinate> missing;
-    
+
     for (const auto &coordinate : tree)
     {
         auto packaging = coordinate.Packaging;
@@ -550,12 +549,12 @@ toolkit::result<std::unordered_set<std::filesystem::path>> kompose::resolve(
         if (packaging != "pom")
         {
             if (auto res = coordinate.resolve_file(
-                            project,
-                            client,
-                            true,
-                            packaging,
-                            &resolved
-                        ) >> local_path; !res)
+                               project,
+                               client,
+                               true,
+                               packaging,
+                               &resolved
+                           ) >> local_path; !res)
                 return res;
 
             if (resolved)
@@ -563,12 +562,12 @@ toolkit::result<std::unordered_set<std::filesystem::path>> kompose::resolve(
             else
             {
                 if (auto res = coordinate.resolve_file(
-                                    project,
-                                    client,
-                                    true,
-                                    "jar",
-                                    &resolved
-                                ) >> local_path; !res)
+                                   project,
+                                   client,
+                                   true,
+                                   "jar",
+                                   &resolved
+                               ) >> local_path; !res)
                     return res;
 
                 if (resolved)
@@ -602,7 +601,7 @@ toolkit::result<std::unordered_set<std::filesystem::path>> kompose::resolve(
     {
         if (it != missing.begin())
             missing_string += ", ";
-        
+
         missing_string += "'" + it->format() + "'";
     }
 
@@ -614,7 +613,6 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
     const http::client &client,
     MavenResolveScope scope,
     const std::unordered_set<MavenCoordinate> &coordinates,
-    bool deduplicate,
     const std::function<void (std::size_t, std::size_t)> &progress)
 {
     if (coordinates.empty())
@@ -644,13 +642,6 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
         break;
     }
 
-    auto coordinate_id = [&deduplicate](auto &&coordinate) -> std::string
-    {
-        if (deduplicate)
-            return std::format("{}:{}", coordinate.Group, coordinate.Artifact);
-        return std::format("{}:{}:{}", coordinate.Group, coordinate.Artifact, coordinate.Version);
-    };
-
     MavenDocumentPool pool;
     {
         std::unordered_set<std::string> visited;
@@ -664,7 +655,8 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
         {
             const auto &coordinate = queue.front();
 
-            if (!visited.insert(coordinate_id(coordinate)).second)
+            if (!visited.insert(
+                std::format("{}:{}:{}", coordinate.Group, coordinate.Artifact, coordinate.Version)).second)
                 continue;
 
             MavenDocument document;
@@ -709,6 +701,8 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
 
     std::unordered_set<MavenCoordinate> tree;
     {
+        std::unordered_set<std::string> visited;
+
         std::queue<const MavenDocument *> queue;
         for (const auto &coordinate : coordinates)
         {
@@ -726,6 +720,9 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
             MavenCoordinate coordinate;
             if (auto res = document->GetCoordinate(pool) >> coordinate; !res)
                 return res;
+
+            if (!visited.insert(std::format("{}:{}", coordinate.Group, coordinate.Artifact)).second)
+                continue;
 
             bool any = false;
             for (const auto &source : coordinates)
