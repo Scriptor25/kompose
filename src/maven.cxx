@@ -528,6 +528,7 @@ toolkit::result<std::unordered_set<std::filesystem::path>> kompose::resolve(
                        client,
                        scope,
                        coordinates,
+                       false,
                        progress
                    ) >> tree; !res)
         return res;
@@ -613,6 +614,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
     const http::client &client,
     MavenResolveScope scope,
     const std::unordered_set<MavenCoordinate> &coordinates,
+    bool deduplicate,
     const std::function<void (std::size_t, std::size_t)> &progress)
 {
     if (coordinates.empty())
@@ -642,6 +644,13 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
         break;
     }
 
+    auto coordinate_id = [&deduplicate](auto &&coordinate) -> std::string
+    {
+        if (deduplicate)
+            return std::format("{}:{}", coordinate.Group, coordinate.Artifact);
+        return std::format("{}:{}:{}", coordinate.Group, coordinate.Artifact, coordinate.Version);
+    };
+
     MavenDocumentPool pool;
     {
         std::unordered_set<std::string> visited;
@@ -655,7 +664,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
         {
             const auto &coordinate = queue.front();
 
-            if (!visited.insert(std::format("{}:{}:{}", coordinate.Group, coordinate.Artifact, coordinate.Version)).second)
+            if (!visited.insert(coordinate_id(coordinate)).second)
                 continue;
 
             MavenDocument document;

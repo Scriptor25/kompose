@@ -154,7 +154,8 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
                                project,
                                client,
                                kompose::MavenResolveScope::ResolveCompile,
-                               source_set.Compile.Maven
+                               source_set.Compile.Maven,
+                               true
                            ) >> source_set.Compile.Tree; !res)
                 return res;
 
@@ -162,7 +163,8 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
                                project,
                                client,
                                kompose::MavenResolveScope::ResolveRuntime,
-                               source_set.Runtime.Maven
+                               source_set.Runtime.Maven,
+                               true
                            ) >> source_set.Runtime.Tree; !res)
                 return res;
 
