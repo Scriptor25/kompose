@@ -1,5 +1,6 @@
 #include <maven.hxx>
 #include <project.hxx>
+#include <version.hxx>
 
 #include <xml/xml.hxx>
 
@@ -935,25 +936,13 @@ namespace
         const std::uint8_t scopes,
         const std::unordered_set<kompose::MavenCoordinate> &coordinates,
         const std::function<void (std::size_t, std::size_t)> &progress,
+        const kompose::MavenProfileActivationContext &context,
         const int iteration,
         kompose::MavenDocumentPool &pool,
         std::queue<kompose::MavenCoordinate> &queue,
         std::unordered_set<std::string> &visited,
         std::size_t &progress_count)
     {
-        kompose::MavenProfileActivationContext context
-        {
-            .OsName           = {},
-            .OsFamily         = { "unix", "linux" },
-            .OsArch           = { "amd64", "x86", "x86-64", "x86_64" },
-            .OsVersion        = {},
-            .JdkVersion       = "TODO",
-            .BaseDirectory    = "TODO",
-            .Properties       = {},
-            .ActiveProfiles   = {},
-            .InactiveProfiles = {},
-        };
-
         if (progress)
             progress(progress_count, coordinates.size());
 
@@ -1092,6 +1081,24 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
         break;
     }
 
+    const auto os_name = toolkit::split(JAVA_OS_NAME, ',');
+    const auto os_family = toolkit::split(JAVA_OS_FAMILY, ',');
+    const auto os_arch = toolkit::split(JAVA_OS_ARCH, ',');
+    const auto os_version = toolkit::split(JAVA_OS_VERSION, ',');
+
+    const MavenProfileActivationContext context
+    {
+        .OsName           = { os_name.begin(), os_name.end() },
+        .OsFamily         = { os_family.begin(), os_family.end() },
+        .OsArch           = { os_arch.begin(), os_arch.end() },
+        .OsVersion        = { os_version.begin(), os_version.end() },
+        .JdkVersion       = "TODO",
+        .BaseDirectory    = "TODO",
+        .Properties       = {},
+        .ActiveProfiles   = {},
+        .InactiveProfiles = {},
+    };
+
     MavenDocumentPool pool;
     {
         std::queue<MavenCoordinate> queue;
@@ -1107,6 +1114,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
             scopes,
             coordinates,
             progress,
+            context,
             0,
             pool,
             queue,
@@ -1139,6 +1147,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
             scopes,
             coordinates,
             progress,
+            context,
             1,
             pool,
             queue,
@@ -1171,6 +1180,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
             scopes,
             coordinates,
             progress,
+            context,
             2,
             pool,
             queue,

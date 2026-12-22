@@ -21,6 +21,33 @@ set(PROJECT_TITLE "Kotlin build tool")
 string(TIMESTAMP BUILD_DATE "%d/%m/%Y")
 set(PROJECT_BUILD_DATE "${BUILD_DATE}")
 
+set(JAVA_OS_NAME "${CMAKE_SYSTEM_NAME}")
+set(JAVA_OS_VERSION "${CMAKE_SYSTEM_VERSION}")
+
+if (WIN32)
+    set(JAVA_OS_FAMILY "windows")
+elseif (APPLE)
+    set(JAVA_OS_FAMILY "unix,macos")
+elseif (LINUX)
+    set(JAVA_OS_FAMILY "unix,linux")
+elseif (UNIX)
+    set(JAVA_OS_FAMILY "unix")
+else ()
+    set(JAVA_OS_FAMILY "unknown")
+endif ()
+
+string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" PROCESSOR)
+
+if (PROCESSOR STREQUAL "x86")
+    set(JAVA_OS_ARCH "x86")
+elseif (PROCESSOR STREQUAL "x86_64")
+    set(JAVA_OS_ARCH "x86,x86_64,amd64")
+elseif (PROCESSOR STREQUAL "amd64")
+    set(JAVA_OS_ARCH "x86,x86_64,amd64")
+else ()
+    set(JAVA_OS_ARCH "${PROCESSOR}")
+endif ()
+
 configure_file(
         "${CMAKE_CURRENT_SOURCE_DIR}/definitions/version.hxx.in"
         "${CMAKE_CURRENT_BINARY_DIR}/version.hxx"
