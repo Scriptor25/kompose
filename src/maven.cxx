@@ -380,6 +380,7 @@ toolkit::result<kompose::MavenCoordinate> kompose::MavenDocumentPool::GetCoordin
         .Artifact   = std::move(artifact),
         .Version    = std::move(version),
         .Classifier = std::move(classifier),
+        .Packaging  = dependency.Type.value_or("jar"),
     };
 }
 
@@ -531,6 +532,9 @@ toolkit::result<const kompose::MavenDocumentDependency *> kompose::MavenDocument
 {
     for (const auto &managed : self.DependencyManagement)
     {
+        if (managed.Scope == MavenDependencyScope::Import)
+            continue;
+
         if (managed.Group != dependency.Group)
             continue;
         if (managed.Artifact != dependency.Artifact)
@@ -539,6 +543,33 @@ toolkit::result<const kompose::MavenDocumentDependency *> kompose::MavenDocument
             continue;
 
         return &managed;
+    }
+
+    for (const auto &managed : self.DependencyManagement)
+    {
+        if (managed.Scope != MavenDependencyScope::Import)
+            continue;
+
+        if (managed.Type.value_or("jar") != "pom")
+            continue;
+
+        MavenCoordinate bom_coordinate;
+        if (auto res = GetCoordinate(self, managed) >> bom_coordinate; !res)
+            return res;
+
+        const MavenDocument *bom;
+        if (auto res = GetDocument(bom_coordinate) >> bom; !res)
+            return res;
+
+        if (!bom)
+            continue;
+
+        const MavenDocumentDependency *result;
+        if (auto res = FindManagedDependency(*bom, dependency) >> result; !res)
+            return res;
+
+        if (result)
+            return result;
     }
 
     const MavenDocument *parent;
@@ -968,6 +999,8 @@ bool data::serializer<xml::element, kompose::MavenDocumentDependency>::from_data
         value.Version = version_element->get_text();
     if (const auto *classifier_element = element.find("classifier"))
         value.Classifier = classifier_element->get_text();
+    if (const auto *type_element = element.find("type"))
+        value.Type = type_element->get_text();
     if (const auto *scope_element = element.find("scope"))
     {
         kompose::MavenDependencyScope scope;

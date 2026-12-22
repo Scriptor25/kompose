@@ -102,6 +102,7 @@ namespace kompose
         std::string Artifact;
         std::optional<std::string> Version;
         std::optional<std::string> Classifier;
+        std::optional<std::string> Type;
         std::optional<MavenDependencyScope> Scope;
         std::optional<std::string> SystemPath;
         std::optional<bool> Optional;
