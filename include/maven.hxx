@@ -118,21 +118,6 @@ namespace kompose
 
     struct MavenDocument
     {
-        [[nodiscard]] toolkit::result<MavenCoordinate> GetCoordinate(const MavenDocumentPool &pool) const;
-
-        [[nodiscard]] toolkit::result<std::string> GetProperty(
-            const MavenDocumentPool &pool,
-            const std::string &key) const;
-
-        [[nodiscard]] toolkit::result<const MavenDocument *> GetParent(const MavenDocumentPool &pool) const;
-
-        [[nodiscard]] toolkit::result<std::unordered_set<const MavenDocument *>> GetDependencies(
-            const MavenDocumentPool &pool,
-            uint8_t scopes) const;
-        [[nodiscard]] toolkit::result<std::unordered_set<const MavenDocument *>> GetDependencies(
-            const MavenDocumentPool &pool,
-            MavenDependencyScope scope) const;
-
         std::optional<std::string> Group;
         std::optional<std::string> Artifact;
         std::optional<std::string> Version;
@@ -152,14 +137,35 @@ namespace kompose
 
     struct MavenDocumentPool
     {
+        [[nodiscard]] toolkit::result<const MavenDocument *> GetDocument(
+            const MavenCoordinate &coordinate) const;
+
         [[nodiscard]] toolkit::result<MavenCoordinate> GetCoordinate(
-            const MavenDocument &document,
+            const MavenDocument &self,
             const MavenDocumentParent &parent) const;
         [[nodiscard]] toolkit::result<MavenCoordinate> GetCoordinate(
-            const MavenDocument &document,
+            const MavenDocument &self,
             const MavenDocumentDependency &dependency) const;
 
-        [[nodiscard]] toolkit::result<const MavenDocument *> GetDocument(const MavenCoordinate &coordinate) const;
+        [[nodiscard]] toolkit::result<MavenCoordinate> GetCoordinate(
+            const MavenDocument &self) const;
+        [[nodiscard]] toolkit::result<const MavenDocument *> GetParent(
+            const MavenDocument &self) const;
+
+        [[nodiscard]] toolkit::result<std::string> GetProperty(
+            const MavenDocument &self,
+            const std::string &key) const;
+
+        [[nodiscard]] toolkit::result<std::unordered_set<const MavenDocument *>> GetDependencies(
+            const MavenDocument &self,
+            uint8_t scopes) const;
+        [[nodiscard]] toolkit::result<std::unordered_set<const MavenDocument *>> GetDependencies(
+            const MavenDocument &self,
+            MavenDependencyScope scope) const;
+
+        [[nodiscard]] toolkit::result<const MavenDocumentDependency *> FindManagedDependency(
+            const MavenDocument &self,
+            const MavenDocumentDependency &dependency) const;
 
         std::vector<MavenDocument> Documents;
     };
