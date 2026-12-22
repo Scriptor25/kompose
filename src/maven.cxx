@@ -609,6 +609,195 @@ toolkit::result<const kompose::MavenDocumentDependency *> kompose::MavenDocument
     return nullptr;
 }
 
+bool kompose::MatchesProfileConditions(
+    const MavenDocumentProfile &profile,
+    const MavenProfileActivationContext &context,
+    const bool with_default)
+{
+    for (const auto &by : profile.Activation.By)
+    {
+        struct
+        {
+            bool operator()(const MavenDocumentProfileActivationByDefault &by) const
+            {
+                return with_default && by.Value;
+            }
+
+            bool operator()(const MavenDocumentProfileActivationByJdk &by) const
+            {
+                return !with_default && by.Value == context.JdkVersion;
+            }
+
+            bool operator()(const MavenDocumentProfileActivationByOs &by) const
+            {
+                if (with_default)
+                    return false;
+
+                if (by.Name && *by.Name != context.OsName)
+                    return false;
+                if (by.Family && *by.Family != context.OsFamily)
+                    return false;
+                if (by.Arch && *by.Arch != context.OsArch)
+                    return false;
+                if (by.Version && *by.Version != context.OsVersion)
+                    return false;
+
+                return true;
+            }
+
+            bool operator()(const MavenDocumentProfileActivationByProperty &by) const
+            {
+                if (with_default)
+                    return false;
+
+                if (!by.Value)
+                {
+                    const auto negate = by.Name.starts_with('!');
+                    const auto name = negate ? by.Name.substr(1) : by.Name;
+
+                    const auto defined = context.Properties.contains(name);
+
+                    return negate ? !defined : defined;
+                }
+
+                const auto negate = by.Value->starts_with('!');
+                const auto value = negate ? by.Value->substr(1) : *by.Value;
+
+                const auto it = context.Properties.find(by.Name);
+                if (it == context.Properties.end())
+                    return negate;
+
+                const auto &property = it->second;
+
+                return negate ? value != property : value == property;
+            }
+
+            bool operator()(const MavenDocumentProfileActivationByFile &by) const
+            {
+                if (with_default)
+                    return false;
+
+                if (by.Exists && by.Missing)
+                    return false;
+
+                if (!by.Exists && !by.Missing)
+                    return false;
+
+                std::string name;
+                bool negate{};
+
+                if (by.Exists)
+                {
+                    name = *by.Exists;
+                    negate = false;
+                }
+                if (by.Missing)
+                {
+                    name = *by.Missing;
+                    negate = true;
+                }
+
+                const auto exists = std::filesystem::exists(name);
+
+                return negate ? !exists : exists;
+            }
+
+            const MavenProfileActivationContext &context;
+            const bool &with_default;
+        }
+        visitor
+        {
+            .context      = context,
+            .with_default = with_default,
+        };
+
+        if (std::visit(visitor, by))
+            return true;
+    }
+
+    return false;
+}
+
+std::vector<const kompose::MavenDocumentProfile *> kompose::GetActiveProfiles(
+    const MavenDocument &document,
+    const MavenProfileActivationContext &context)
+{
+    std::vector<const MavenDocumentProfile *> profiles;
+    bool no_check_default{};
+
+    for (const auto &profile : document.Profiles)
+    {
+        if (context.InactiveProfiles.contains(profile.Id))
+            continue;
+
+        const auto explicitlyActive = context.ActiveProfiles.contains(profile.Id);
+        const bool implicitlyActive = MatchesProfileConditions(profile, context, false);
+
+        if (explicitlyActive || implicitlyActive)
+        {
+            profiles.push_back(&profile);
+            no_check_default = true;
+        }
+    }
+
+    if (!no_check_default)
+    {
+        for (const auto &profile : document.Profiles)
+        {
+            if (context.InactiveProfiles.contains(profile.Id))
+                continue;
+
+            const bool explicitlyActive = context.ActiveProfiles.contains(profile.Id);
+            const bool implicitlyActive = MatchesProfileConditions(profile, context, true);
+
+            if (explicitlyActive || implicitlyActive)
+                profiles.push_back(&profile);
+        }
+    }
+
+    return profiles;
+}
+
+toolkit::result<kompose::MavenEffectiveDocument> kompose::BuildEffectiveDocument(
+    const MavenDocument &document,
+    const MavenProfileActivationContext &context)
+{
+    const auto profiles = GetActiveProfiles(document, context);
+
+    MavenEffectiveDocument effective
+    {
+        .Group                = document.Group,
+        .Artifact             = document.Artifact,
+        .Version              = document.Version,
+        .Packaging            = document.Packaging,
+        .Modules              = document.Modules,
+        .DependencyManagement = document.DependencyManagement,
+        .Dependencies         = document.Dependencies,
+        .Properties           = document.Properties,
+    };
+
+    for (const auto *profile : profiles)
+    {
+        effective.Modules.insert(
+            effective.Modules.end(),
+            profile->Modules.begin(),
+            profile->Modules.end());
+        effective.DependencyManagement.insert(
+            effective.DependencyManagement.end(),
+            profile->DependencyManagement.begin(),
+            profile->DependencyManagement.end());
+        effective.Dependencies.insert(
+            effective.Dependencies.end(),
+            profile->Dependencies.begin(),
+            profile->Dependencies.end());
+        effective.Properties.insert(
+            profile->Properties.begin(),
+            profile->Properties.end());
+    }
+
+    return effective;
+}
+
 toolkit::result<std::unordered_set<std::filesystem::path>> kompose::resolve(
     const Project &project,
     const http::client &client,

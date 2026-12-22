@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <maven.hxx>
 
 namespace http
 {
@@ -163,10 +164,14 @@ namespace kompose
     struct MavenDocumentProfile
     {
         std::string Id;
+
         MavenDocumentProfileActivation Activation;
+
         std::vector<std::string> Modules;
+
         std::vector<MavenDocumentDependency> DependencyManagement;
         std::vector<MavenDocumentDependency> Dependencies;
+
         std::unordered_map<std::string, std::string> Properties;
     };
 
@@ -175,13 +180,52 @@ namespace kompose
         std::optional<std::string> Group;
         std::optional<std::string> Artifact;
         std::optional<std::string> Version;
+
         std::string Packaging = "jar";
+
         std::vector<std::string> Modules;
+
         std::optional<MavenDocumentParent> Parent;
+
         std::vector<MavenDocumentDependency> DependencyManagement;
         std::vector<MavenDocumentDependency> Dependencies;
+
         std::vector<MavenDocumentProfile> Profiles;
+
         std::unordered_map<std::string, std::string> Properties;
+    };
+
+    struct MavenEffectiveDocument
+    {
+        std::optional<std::string> Group;
+        std::optional<std::string> Artifact;
+        std::optional<std::string> Version;
+
+        std::string Packaging = "jar";
+
+        std::vector<std::string> Modules;
+
+        std::vector<MavenDocumentDependency> DependencyManagement;
+        std::vector<MavenDocumentDependency> Dependencies;
+
+        std::unordered_map<std::string, std::string> Properties;
+    };
+
+    struct MavenProfileActivationContext
+    {
+        std::string OsName;
+        std::string OsFamily;
+        std::string OsArch;
+        std::string OsVersion;
+
+        std::string JdkVersion;
+
+        std::filesystem::path BaseDirectory;
+
+        std::unordered_map<std::string, std::string> Properties;
+
+        std::unordered_set<std::string> ActiveProfiles;
+        std::unordered_set<std::string> InactiveProfiles;
     };
 
     struct MavenDocumentPool
@@ -225,6 +269,18 @@ namespace kompose
 
         std::vector<MavenDocument> Documents;
     };
+
+    bool MatchesProfileConditions(
+        const MavenDocumentProfile &profile,
+        const MavenProfileActivationContext &context,
+        bool with_default);
+    std::vector<const MavenDocumentProfile *> GetActiveProfiles(
+        const MavenDocument &document,
+        const MavenProfileActivationContext &context);
+
+    [[nodiscard]] toolkit::result<MavenEffectiveDocument> BuildEffectiveDocument(
+        const MavenDocument &document,
+        const MavenProfileActivationContext &context);
 
     [[nodiscard]] toolkit::result<std::unordered_set<std::filesystem::path>> resolve(
         const Project &project,
