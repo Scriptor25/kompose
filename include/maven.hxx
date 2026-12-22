@@ -146,13 +146,20 @@ namespace kompose
             const MavenDocumentParent &parent) const;
         [[nodiscard]] toolkit::result<MavenCoordinate> GetCoordinate(
             const MavenDocument &self,
-            const MavenDocumentDependency &dependency) const;
+            const MavenDocumentDependency &dependency,
+            bool skip_managed = false) const;
 
         [[nodiscard]] toolkit::result<MavenCoordinate> GetCoordinate(
             const MavenDocument &self) const;
         [[nodiscard]] toolkit::result<const MavenDocument *> GetParent(
             const MavenDocument &self) const;
 
+        [[nodiscard]] toolkit::result<std::string> Interpolate(
+            const MavenDocument &self,
+            const std::string &value) const;
+        [[nodiscard]] toolkit::result<std::optional<std::string>> Interpolate(
+            const MavenDocument &self,
+            const std::optional<std::string> &value) const;
         [[nodiscard]] toolkit::result<std::string> GetProperty(
             const MavenDocument &self,
             const std::string &key) const;
