@@ -637,6 +637,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
     case MavenResolveScope::OnlyCommon:
         scopes = 0
                  | MavenDependencyScope::Compile;
+        break;
 
     case MavenResolveScope::Compile:
         scopes = 0
