@@ -676,6 +676,97 @@ toolkit::result<std::unordered_set<std::filesystem::path>> kompose::resolve(
     return toolkit::make_error("failed to resolve {}", missing_string);
 }
 
+namespace
+{
+    [[nodiscard]] toolkit::result<> resolve_documents(
+        const kompose::Project &project,
+        const http::client &client,
+        const std::uint8_t scopes,
+        const std::unordered_set<kompose::MavenCoordinate> &coordinates,
+        const std::function<void (std::size_t, std::size_t)> &progress,
+        const int iteration,
+        kompose::MavenDocumentPool &pool,
+        std::queue<kompose::MavenCoordinate> &queue,
+        std::unordered_set<std::string> &visited,
+        std::size_t &progress_count)
+    {
+        if (progress)
+            progress(progress_count, coordinates.size());
+
+        for (; !queue.empty(); queue.pop())
+        {
+            const auto &coordinate = queue.front();
+
+            const auto key = std::format(
+                "{}:{}:{}",
+                coordinate.Group,
+                coordinate.Artifact,
+                coordinate.Version);
+
+            if (!visited.insert(key).second)
+                continue;
+
+            kompose::MavenDocument document;
+            if (auto res = coordinate.resolve_pom(project, client) >> document; !res)
+                return res;
+
+            if (progress && coordinates.contains(coordinate))
+                progress(++progress_count, coordinates.size());
+
+            pool.Documents.push_back(std::move(document));
+
+            const auto &loaded = pool.Documents.back();
+
+            if (iteration >= 0 && loaded.Parent)
+            {
+                kompose::MavenCoordinate parent_coordinate;
+                if (auto res = pool.GetCoordinate(loaded, *loaded.Parent) >> parent_coordinate; !res)
+                    return res;
+
+                queue.push(std::move(parent_coordinate));
+            }
+
+            if (iteration >= 1)
+            {
+                for (const auto &dependency : document.DependencyManagement)
+                {
+                    if (dependency.Scope != kompose::MavenDependencyScope::Import)
+                        continue;
+
+                    if (dependency.Type.value_or("jar") != "pom")
+                        continue;
+
+                    kompose::MavenCoordinate dependency_coordinate;
+                    if (auto res = pool.GetCoordinate(document, dependency) >> dependency_coordinate; !res)
+                        return res;
+
+                    queue.push(std::move(dependency_coordinate));
+                }
+            }
+
+            if (iteration >= 2)
+            {
+                for (const auto &dependency : document.Dependencies)
+                {
+                    if (dependency.Optional.value_or(false))
+                        continue;
+
+                    if (!(dependency.Scope.value_or(kompose::MavenDependencyScope::Compile) & scopes))
+                        continue;
+
+                    kompose::MavenCoordinate dependency_coordinate;
+                    if (auto res = pool.GetCoordinate(document, dependency) >> dependency_coordinate; !res)
+                        return res;
+
+                    queue.push(std::move(dependency_coordinate));
+                }
+            }
+        }
+
+        return {};
+    }
+}
+
 toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_tree(
     const Project &project,
     const http::client &client,
@@ -732,48 +823,58 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
 
     MavenDocumentPool pool;
     {
-        std::unordered_set<std::string> visited;
-
         std::queue<MavenCoordinate> queue;
+        std::unordered_set<std::string> visited;
+        std::size_t progress_count{};
+
         for (const auto &coordinate : coordinates)
             queue.push(coordinate);
 
-        std::size_t i = 0;
-        for (; !queue.empty(); queue.pop())
+        if (auto res = resolve_documents(
+            project,
+            client,
+            scopes,
+            coordinates,
+            progress,
+            0,
+            pool,
+            queue,
+            visited,
+            progress_count
+        ); !res)
+            return res;
+
+        for (const auto &document : pool.Documents)
         {
-            const auto &coordinate = queue.front();
-
-            const auto key = std::format(
-                "{}:{}:{}",
-                coordinate.Group,
-                coordinate.Artifact,
-                coordinate.Version);
-
-            if (!visited.insert(key).second)
-                continue;
-
+            for (const auto &dependency : document.DependencyManagement)
             {
-                MavenDocument document;
-                if (auto res = coordinate.resolve_pom(project, client) >> document; !res)
+                if (dependency.Scope != MavenDependencyScope::Import)
+                    continue;
+
+                if (dependency.Type.value_or("jar") != "pom")
+                    continue;
+
+                MavenCoordinate dependency_coordinate;
+                if (auto res = pool.GetCoordinate(document, dependency) >> dependency_coordinate; !res)
                     return res;
 
-                if (progress && coordinates.contains(coordinate))
-                    progress(++i, coordinates.size());
-
-                pool.Documents.push_back(std::move(document));
-            }
-
-            const auto &document = pool.Documents.back();
-
-            if (document.Parent)
-            {
-                MavenCoordinate parent_coordinate;
-                if (auto res = pool.GetCoordinate(document, *document.Parent) >> parent_coordinate; !res)
-                    return res;
-
-                queue.push(std::move(parent_coordinate));
+                queue.push(std::move(dependency_coordinate));
             }
         }
+
+        if (auto res = resolve_documents(
+            project,
+            client,
+            scopes,
+            coordinates,
+            progress,
+            1,
+            pool,
+            queue,
+            visited,
+            progress_count
+        ); !res)
+            return res;
 
         for (const auto &document : pool.Documents)
         {
@@ -793,56 +894,19 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
             }
         }
 
-        for (; !queue.empty(); queue.pop())
-        {
-            const auto &coordinate = queue.front();
-
-            const auto key = std::format(
-                "{}:{}:{}",
-                coordinate.Group,
-                coordinate.Artifact,
-                coordinate.Version);
-
-            if (!visited.insert(key).second)
-                continue;
-
-            {
-                MavenDocument document;
-                if (auto res = coordinate.resolve_pom(project, client) >> document; !res)
-                    return res;
-
-                if (progress && coordinates.contains(coordinate))
-                    progress(++i, coordinates.size());
-
-                pool.Documents.push_back(std::move(document));
-            }
-
-            const auto &document = pool.Documents.back();
-
-            if (document.Parent)
-            {
-                MavenCoordinate parent_coordinate;
-                if (auto res = pool.GetCoordinate(document, *document.Parent) >> parent_coordinate; !res)
-                    return res;
-
-                queue.push(std::move(parent_coordinate));
-            }
-
-            for (const auto &dependency : document.Dependencies)
-            {
-                if (dependency.Optional.value_or(false))
-                    continue;
-
-                if (!(dependency.Scope.value_or(MavenDependencyScope::Compile) & scopes))
-                    continue;
-
-                MavenCoordinate dependency_coordinate;
-                if (auto res = pool.GetCoordinate(document, dependency) >> dependency_coordinate; !res)
-                    return res;
-
-                queue.push(std::move(dependency_coordinate));
-            }
-        }
+        if (auto res = resolve_documents(
+            project,
+            client,
+            scopes,
+            coordinates,
+            progress,
+            2,
+            pool,
+            queue,
+            visited,
+            progress_count
+        ); !res)
+            return res;
     }
 
     if (pool.Documents.empty())
