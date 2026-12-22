@@ -74,6 +74,7 @@ void data::serializer<json::node, kompose::SourceSet>::to_data(
             "dependencies",
             json::object
             {
+                { "common", value.Common },
                 { "compile", value.Compile },
                 { "runtime", value.Runtime },
             },

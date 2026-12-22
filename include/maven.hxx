@@ -23,11 +23,13 @@ namespace kompose
 
     enum class MavenResolveScope
     {
+        All,
+        Common,
+        OnlyCommon,
         Compile,
+        OnlyCompile,
         Runtime,
-        ResolveAll,
-        ResolveCompile,
-        ResolveRuntime,
+        OnlyRuntime,
     };
 
     struct MavenCoordinate

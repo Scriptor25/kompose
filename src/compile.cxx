@@ -73,17 +73,24 @@ toolkit::result<> kompose::compile(
                 ec.value());
 
     std::unordered_set<std::filesystem::path> class_path;
+    for (const auto *dependency : source_set.Common.Modules)
+        for (const auto source_sets = dependency->GetSourceSets(false); const auto *set : source_sets)
+            class_path.insert(set->Build / "classes");
     for (const auto *dependency : source_set.Compile.Modules)
         for (const auto source_sets = dependency->GetSourceSets(false); const auto *set : source_sets)
             class_path.insert(set->Build / "classes");
 
     {
+        std::unordered_set<MavenCoordinate> coordinates;
+        coordinates.insert(source_set.Common.Maven.begin(), source_set.Common.Maven.end());
+        coordinates.insert(source_set.Compile.Maven.begin(), source_set.Compile.Maven.end());
+
         std::unordered_set<std::filesystem::path> paths;
         if (auto res = resolve(
                            project,
                            client,
                            MavenResolveScope::Compile,
-                           source_set.Compile.Maven
+                           coordinates
                        ) >> paths; !res)
             return res;
 

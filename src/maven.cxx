@@ -621,24 +621,43 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
     uint8_t scopes;
     switch (scope)
     {
-    case MavenResolveScope::Compile:
-        scopes = MavenDependencyScope::Compile
-                 | MavenDependencyScope::System;
-        break;
-    case MavenResolveScope::Runtime:
-        scopes = MavenDependencyScope::Compile
-                 | MavenDependencyScope::Runtime
-                 | MavenDependencyScope::System;
-        break;
-    case MavenResolveScope::ResolveAll:
-        scopes = MavenDependencyScope::Compile
+    case MavenResolveScope::All:
+        scopes = 0
+                 | MavenDependencyScope::Compile
+                 | MavenDependencyScope::Provided
                  | MavenDependencyScope::Runtime;
         break;
-    case MavenResolveScope::ResolveCompile:
-        scopes = 0 | MavenDependencyScope::Compile;
+
+    case MavenResolveScope::Common:
+        scopes = 0
+                 | MavenDependencyScope::Compile
+                 | MavenDependencyScope::Runtime;
         break;
-    case MavenResolveScope::ResolveRuntime:
-        scopes = 0 | MavenDependencyScope::Runtime;
+
+    case MavenResolveScope::OnlyCommon:
+        scopes = 0
+                 | MavenDependencyScope::Compile;
+
+    case MavenResolveScope::Compile:
+        scopes = 0
+                 | MavenDependencyScope::Compile
+                 | MavenDependencyScope::Provided;
+        break;
+
+    case MavenResolveScope::OnlyCompile:
+        scopes = 0
+                 | MavenDependencyScope::Provided;
+        break;
+
+    case MavenResolveScope::Runtime:
+        scopes = 0
+                 | MavenDependencyScope::Compile
+                 | MavenDependencyScope::Runtime;
+        break;
+
+    case MavenResolveScope::OnlyRuntime:
+        scopes = 0
+                 | MavenDependencyScope::Runtime;
         break;
     }
 

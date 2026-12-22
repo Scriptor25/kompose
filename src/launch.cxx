@@ -28,12 +28,12 @@ toolkit::result<> kompose::launch(
 
         for (const auto *source_set : mod->GetSourceSets(false))
         {
-            for (const auto *dependency : source_set->Compile.Modules)
+            for (const auto *dependency : source_set->Common.Modules)
                 queue.push(dependency);
             for (const auto *dependency : source_set->Runtime.Modules)
                 queue.push(dependency);
 
-            for (const auto &dependency : source_set->Compile.Maven)
+            for (const auto &dependency : source_set->Common.Maven)
                 maven_dependencies.insert(dependency);
             for (const auto &dependency : source_set->Runtime.Maven)
                 maven_dependencies.insert(dependency);
