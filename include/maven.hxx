@@ -215,10 +215,10 @@ namespace kompose
 
     struct MavenProfileActivationContext
     {
-        std::string OsName;
-        std::string OsFamily;
-        std::string OsArch;
-        std::string OsVersion;
+        std::unordered_set<std::string> OsName;
+        std::unordered_set<std::string> OsFamily;
+        std::unordered_set<std::string> OsArch;
+        std::unordered_set<std::string> OsVersion;
 
         std::string JdkVersion;
 
@@ -235,41 +235,49 @@ namespace kompose
         [[nodiscard]] toolkit::result<const MavenDocument *> GetDocument(
             const MavenCoordinate &coordinate) const;
 
-        [[nodiscard]] toolkit::result<MavenCoordinate> GetCoordinate(
+        [[nodiscard]] toolkit::result<const MavenEffectiveDocument *> GetEffectiveDocument(
+            const MavenCoordinate &coordinate) const;
+        [[nodiscard]] toolkit::result<const MavenEffectiveDocument *> GetEffectiveDocument(
             const MavenDocument &self,
+            const MavenProfileActivationContext &context) const;
+
+        [[nodiscard]] toolkit::result<MavenCoordinate> GetCoordinate(
+            const auto &self,
             const MavenDocumentParent &parent) const;
         [[nodiscard]] toolkit::result<MavenCoordinate> GetCoordinate(
-            const MavenDocument &self,
+            const auto &self,
             const MavenDocumentDependency &dependency,
             bool skip_managed = false) const;
 
         [[nodiscard]] toolkit::result<MavenCoordinate> GetCoordinate(
-            const MavenDocument &self) const;
+            const auto &self) const;
+
         [[nodiscard]] toolkit::result<const MavenDocument *> GetParent(
             const MavenDocument &self) const;
+        [[nodiscard]] toolkit::result<const MavenEffectiveDocument *> GetParent(
+            const MavenEffectiveDocument &self) const;
 
         [[nodiscard]] toolkit::result<std::string> Interpolate(
-            const MavenDocument &self,
+            const auto &self,
             const std::string &value) const;
         [[nodiscard]] toolkit::result<std::optional<std::string>> Interpolate(
-            const MavenDocument &self,
+            const auto &self,
             const std::optional<std::string> &value) const;
+
         [[nodiscard]] toolkit::result<std::string> GetProperty(
-            const MavenDocument &self,
+            const auto &self,
             const std::string &key) const;
 
-        [[nodiscard]] toolkit::result<std::unordered_set<const MavenDocument *>> GetDependencies(
-            const MavenDocument &self,
+        [[nodiscard]] toolkit::result<std::unordered_set<const MavenEffectiveDocument *>> GetDependencies(
+            const MavenEffectiveDocument &self,
             uint8_t scopes) const;
-        [[nodiscard]] toolkit::result<std::unordered_set<const MavenDocument *>> GetDependencies(
-            const MavenDocument &self,
-            MavenDependencyScope scope) const;
 
         [[nodiscard]] toolkit::result<std::optional<MavenCoordinate>> FindManagedDependency(
-            const MavenDocument &self,
+            const MavenEffectiveDocument &self,
             const MavenDocumentDependency &dependency) const;
 
         std::vector<MavenDocument> Documents;
+        mutable std::vector<MavenEffectiveDocument> EffectiveDocuments;
     };
 
     bool MatchesProfileConditions(

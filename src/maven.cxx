@@ -262,8 +262,53 @@ toolkit::result<const kompose::MavenDocument *> kompose::MavenDocumentPool::GetD
     return nullptr;
 }
 
-toolkit::result<kompose::MavenCoordinate> kompose::MavenDocumentPool::GetCoordinate(
+toolkit::result<const kompose::MavenEffectiveDocument *> kompose::MavenDocumentPool::GetEffectiveDocument(
+    const MavenCoordinate &coordinate) const
+{
+    for (const auto &document : EffectiveDocuments)
+    {
+        MavenCoordinate document_coordinate;
+        if (auto res = GetCoordinate(document) >> document_coordinate; !res)
+            return res;
+
+        if (document_coordinate.Group != coordinate.Group)
+            continue;
+        if (document_coordinate.Artifact != coordinate.Artifact)
+            continue;
+        if (document_coordinate.Version != coordinate.Version)
+            continue;
+
+        return &document;
+    }
+
+    return nullptr;
+}
+
+toolkit::result<const kompose::MavenEffectiveDocument *> kompose::MavenDocumentPool::GetEffectiveDocument(
     const MavenDocument &self,
+    const MavenProfileActivationContext &context) const
+{
+    MavenCoordinate coordinate;
+    if (auto res = GetCoordinate(self) >> coordinate; !res)
+        return res;
+
+    const MavenEffectiveDocument *document;
+    if (auto res = GetEffectiveDocument(coordinate) >> document; !res)
+        return res;
+
+    if (document)
+        return document;
+
+    MavenEffectiveDocument effective;
+    if (auto res = BuildEffectiveDocument(self, context) >> effective; !res)
+        return res;
+
+    EffectiveDocuments.push_back(std::move(effective));
+    return &EffectiveDocuments.back();
+}
+
+toolkit::result<kompose::MavenCoordinate> kompose::MavenDocumentPool::GetCoordinate(
+    const auto &self,
     const MavenDocumentParent &parent) const
 {
     std::string group;
@@ -287,63 +332,63 @@ toolkit::result<kompose::MavenCoordinate> kompose::MavenDocumentPool::GetCoordin
 }
 
 toolkit::result<kompose::MavenCoordinate> kompose::MavenDocumentPool::GetCoordinate(
-    const MavenDocument &self,
+    const auto &self,
     const MavenDocumentDependency &dependency,
     bool skip_managed) const
 {
-    std::string group;
-    if (auto res = Interpolate(self, dependency.Group) >> group; !res)
+    MavenDocumentDependency interpolated
+    {
+        .Scope      = dependency.Scope,
+        .SystemPath = dependency.SystemPath,
+        .Optional   = dependency.Optional,
+        .Exclusions = dependency.Exclusions,
+    };
+
+    if (auto res = Interpolate(self, dependency.Group) >> interpolated.Group; !res)
         return res;
 
-    std::string artifact;
-    if (auto res = Interpolate(self, dependency.Artifact) >> artifact; !res)
+    if (auto res = Interpolate(self, dependency.Artifact) >> interpolated.Artifact; !res)
         return res;
 
-    std::string version;
-    if (dependency.Version)
-    {
-        if (auto res = Interpolate(self, *dependency.Version) >> version; !res)
-            return res;
-    }
-    else if (skip_managed)
-    {
-        version = "none";
-    }
-    else
+    if (auto res = Interpolate(self, dependency.Version) >> interpolated.Version; !res)
+        return res;
+
+    if (auto res = Interpolate(self, dependency.Classifier) >> interpolated.Classifier; !res)
+        return res;
+
+    if (auto res = Interpolate(self, dependency.Type) >> interpolated.Type; !res)
+        return res;
+
+    if (!skip_managed && !interpolated.Version)
     {
         std::optional<MavenCoordinate> managed;
-        if (auto res = FindManagedDependency(self, dependency) >> managed; !res)
+        if (auto res = FindManagedDependency(self, interpolated) >> managed; !res)
             return res;
 
         if (!managed)
             return toolkit::make_error(
                 "missing version for maven dependency '{}:{}'",
-                dependency.Group,
-                dependency.Artifact);
+                interpolated.Group,
+                interpolated.Artifact);
 
-        version = managed->Version;
+        interpolated.Version = managed->Version;
     }
 
-    std::optional<std::string> classifier;
-    if (auto res = Interpolate(self, dependency.Classifier) >> classifier; !res)
-        return res;
-
-    std::string packaging;
-    if (auto res = Interpolate(self, dependency.Type.value_or("jar")) >> packaging; !res)
-        return res;
+    if (!skip_managed && !interpolated.Version)
+        return toolkit::make_error("missing interpolated version");
 
     return MavenCoordinate
     {
-        .Group      = std::move(group),
-        .Artifact   = std::move(artifact),
-        .Version    = std::move(version),
-        .Classifier = std::move(classifier),
-        .Packaging  = std::move(packaging),
+        .Group      = std::move(interpolated.Group),
+        .Artifact   = std::move(interpolated.Artifact),
+        .Version    = std::move(interpolated.Version.value_or("none")),
+        .Classifier = std::move(interpolated.Classifier),
+        .Packaging  = std::move(interpolated.Type.value_or("jar")),
     };
 }
 
 toolkit::result<kompose::MavenCoordinate> kompose::MavenDocumentPool::GetCoordinate(
-    const MavenDocument &self) const
+    const auto &self) const
 {
     std::optional<MavenCoordinate> parent;
     if (self.Parent)
@@ -411,27 +456,24 @@ toolkit::result<const kompose::MavenDocument *> kompose::MavenDocumentPool::GetP
     if (auto res = GetCoordinate(self, *self.Parent) >> parent_coordinate; !res)
         return res;
 
-    for (const auto &document : Documents)
-    {
-        MavenCoordinate document_coordinate;
-        if (auto res = GetCoordinate(document) >> document_coordinate; !res)
-            return res;
+    return GetDocument(parent_coordinate);
+}
 
-        if (document_coordinate.Group != parent_coordinate.Group)
-            continue;
-        if (document_coordinate.Artifact != parent_coordinate.Artifact)
-            continue;
-        if (document_coordinate.Version != parent_coordinate.Version)
-            continue;
+toolkit::result<const kompose::MavenEffectiveDocument *> kompose::MavenDocumentPool::GetParent(
+    const MavenEffectiveDocument &self) const
+{
+    if (!self.Parent)
+        return nullptr;
 
-        return &document;
-    }
+    MavenCoordinate parent_coordinate;
+    if (auto res = GetCoordinate(self, *self.Parent) >> parent_coordinate; !res)
+        return res;
 
-    return nullptr;
+    return GetEffectiveDocument(parent_coordinate);
 }
 
 toolkit::result<std::string> kompose::MavenDocumentPool::Interpolate(
-    const MavenDocument &self,
+    const auto &self,
     const std::string &value) const
 {
     std::string result;
@@ -474,7 +516,7 @@ toolkit::result<std::string> kompose::MavenDocumentPool::Interpolate(
 }
 
 toolkit::result<std::optional<std::string>> kompose::MavenDocumentPool::Interpolate(
-    const MavenDocument &self,
+    const auto &self,
     const std::optional<std::string> &value) const
 {
     if (!value)
@@ -488,27 +530,29 @@ toolkit::result<std::optional<std::string>> kompose::MavenDocumentPool::Interpol
 }
 
 toolkit::result<std::string> kompose::MavenDocumentPool::GetProperty(
-    const MavenDocument &self,
+    const auto &self,
     const std::string &key) const
 {
     if (const auto it = self.Properties.find(key); it != self.Properties.end())
         return it->second;
 
-    const MavenDocument *parent;
-    if (auto res = GetParent(self) >> parent; !res)
-        return res;
+    auto parent_res = GetParent(self);
+    if (!parent_res)
+        return parent_res;
 
-    if (parent)
-        return GetProperty(*parent, key);
+    if (*parent_res)
+        return GetProperty(**parent_res, key);
 
     return toolkit::make_error("undefined property '{}'", key);
 }
 
-toolkit::result<std::unordered_set<const kompose::MavenDocument *>> kompose::MavenDocumentPool::GetDependencies(
-    const MavenDocument &self,
+toolkit::result<
+    std::unordered_set<const kompose::MavenEffectiveDocument *>
+> kompose::MavenDocumentPool::GetDependencies(
+    const MavenEffectiveDocument &self,
     uint8_t scopes) const
 {
-    std::unordered_set<const MavenDocument *> dependencies;
+    std::unordered_set<const MavenEffectiveDocument *> dependencies;
 
     for (const auto &dependency : self.Dependencies)
         if (dependency.Scope.value_or(MavenDependencyScope::Compile) & scopes)
@@ -517,36 +561,19 @@ toolkit::result<std::unordered_set<const kompose::MavenDocument *>> kompose::Mav
             if (auto res = GetCoordinate(self, dependency) >> dependency_coordinate; !res)
                 return res;
 
-            for (const auto &document : Documents)
-            {
-                MavenCoordinate document_coordinate;
-                if (auto res = GetCoordinate(document) >> document_coordinate; !res)
-                    return res;
+            const MavenEffectiveDocument *document;
+            if (auto res = GetEffectiveDocument(dependency_coordinate) >> document; !res)
+                return res;
 
-                if (document_coordinate.Group != dependency_coordinate.Group)
-                    continue;
-                if (document_coordinate.Artifact != dependency_coordinate.Artifact)
-                    continue;
-                if (document_coordinate.Version != dependency_coordinate.Version)
-                    continue;
-
-                dependencies.insert(&document);
-                break;
-            }
+            if (document)
+                dependencies.insert(document);
         }
 
     return dependencies;
 }
 
-toolkit::result<std::unordered_set<const kompose::MavenDocument *>> kompose::MavenDocumentPool::GetDependencies(
-    const MavenDocument &self,
-    MavenDependencyScope scope) const
-{
-    return GetDependencies(self, static_cast<uint8_t>(scope));
-}
-
 toolkit::result<std::optional<kompose::MavenCoordinate>> kompose::MavenDocumentPool::FindManagedDependency(
-    const MavenDocument &self,
+    const MavenEffectiveDocument &self,
     const MavenDocumentDependency &dependency) const
 {
     MavenCoordinate dependency_coordinate;
@@ -584,8 +611,8 @@ toolkit::result<std::optional<kompose::MavenCoordinate>> kompose::MavenDocumentP
         if (auto res = GetCoordinate(self, managed) >> bom_coordinate; !res)
             return res;
 
-        const MavenDocument *bom;
-        if (auto res = GetDocument(bom_coordinate) >> bom; !res)
+        const MavenEffectiveDocument *bom;
+        if (auto res = GetEffectiveDocument(bom_coordinate) >> bom; !res)
             return res;
 
         if (!bom)
@@ -599,7 +626,7 @@ toolkit::result<std::optional<kompose::MavenCoordinate>> kompose::MavenDocumentP
             return result;
     }
 
-    const MavenDocument *parent;
+    const MavenEffectiveDocument *parent;
     if (auto res = GetParent(self) >> parent; !res)
         return res;
 
@@ -636,16 +663,16 @@ bool kompose::MatchesProfileConditions(
                     return true;
 
                 // TODO: negation
-                if (by.Name && *by.Name != context.OsName)
+                if (by.Name && !context.OsName.contains(*by.Name))
                     return false;
                 // TODO: negation
-                if (by.Family && *by.Family != context.OsFamily)
+                if (by.Family && !context.OsFamily.contains(*by.Family))
                     return false;
                 // TODO: negation
-                if (by.Arch && *by.Arch != context.OsArch)
+                if (by.Arch && !context.OsArch.contains(*by.Arch))
                     return false;
                 // TODO: negation
-                if (by.Version && *by.Version != context.OsVersion)
+                if (by.Version && !context.OsVersion.contains(*by.Version))
                     return false;
 
                 return true;
@@ -914,6 +941,19 @@ namespace
         std::unordered_set<std::string> &visited,
         std::size_t &progress_count)
     {
+        kompose::MavenProfileActivationContext context
+        {
+            .OsName           = {},
+            .OsFamily         = { "unix", "linux" },
+            .OsArch           = { "amd64", "x86", "x86-64", "x86_64" },
+            .OsVersion        = {},
+            .JdkVersion       = "TODO",
+            .BaseDirectory    = "TODO",
+            .Properties       = {},
+            .ActiveProfiles   = {},
+            .InactiveProfiles = {},
+        };
+
         if (progress)
             progress(progress_count, coordinates.size());
 
@@ -941,10 +981,17 @@ namespace
 
             const auto &loaded = pool.Documents.back();
 
-            if (iteration >= 0 && loaded.Parent)
+            const kompose::MavenEffectiveDocument *effective;
+            if (auto res = pool.GetEffectiveDocument(loaded, context) >> effective; !res)
+                return res;
+
+            if (!effective)
+                return toolkit::make_error("error");
+
+            if (iteration >= 0 && effective->Parent)
             {
                 kompose::MavenCoordinate parent_coordinate;
-                if (auto res = pool.GetCoordinate(loaded, *loaded.Parent) >> parent_coordinate; !res)
+                if (auto res = pool.GetCoordinate(*effective, *effective->Parent) >> parent_coordinate; !res)
                     return res;
 
                 queue.push(std::move(parent_coordinate));
@@ -952,7 +999,7 @@ namespace
 
             if (iteration >= 1)
             {
-                for (const auto &dependency : document.DependencyManagement)
+                for (const auto &dependency : effective->DependencyManagement)
                 {
                     if (dependency.Scope != kompose::MavenDependencyScope::Import)
                         continue;
@@ -961,7 +1008,7 @@ namespace
                         continue;
 
                     kompose::MavenCoordinate dependency_coordinate;
-                    if (auto res = pool.GetCoordinate(document, dependency) >> dependency_coordinate; !res)
+                    if (auto res = pool.GetCoordinate(*effective, dependency) >> dependency_coordinate; !res)
                         return res;
 
                     queue.push(std::move(dependency_coordinate));
@@ -970,7 +1017,7 @@ namespace
 
             if (iteration >= 2)
             {
-                for (const auto &dependency : document.Dependencies)
+                for (const auto &dependency : effective->Dependencies)
                 {
                     if (dependency.Optional.value_or(false))
                         continue;
@@ -979,7 +1026,7 @@ namespace
                         continue;
 
                     kompose::MavenCoordinate dependency_coordinate;
-                    if (auto res = pool.GetCoordinate(document, dependency) >> dependency_coordinate; !res)
+                    if (auto res = pool.GetCoordinate(*effective, dependency) >> dependency_coordinate; !res)
                         return res;
 
                     queue.push(std::move(dependency_coordinate));
@@ -1068,7 +1115,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
         ); !res)
             return res;
 
-        for (const auto &document : pool.Documents)
+        for (const auto &document : pool.EffectiveDocuments)
         {
             for (const auto &dependency : document.DependencyManagement)
             {
@@ -1100,7 +1147,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
         ); !res)
             return res;
 
-        for (const auto &document : pool.Documents)
+        for (const auto &document : pool.EffectiveDocuments)
         {
             for (const auto &dependency : document.Dependencies)
             {
@@ -1133,18 +1180,18 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
             return res;
     }
 
-    if (pool.Documents.empty())
+    if (pool.EffectiveDocuments.empty())
         return toolkit::make_error("failed to resolve maven pom documents.");
 
     std::unordered_set<MavenCoordinate> tree;
     {
         std::unordered_set<std::string> visited;
 
-        std::queue<const MavenDocument *> queue;
+        std::queue<const MavenEffectiveDocument *> queue;
         for (const auto &coordinate : coordinates)
         {
-            const MavenDocument *document;
-            if (auto res = pool.GetDocument(coordinate) >> document; !res)
+            const MavenEffectiveDocument *document;
+            if (auto res = pool.GetEffectiveDocument(coordinate) >> document; !res)
                 return res;
 
             queue.push(document);
@@ -1158,7 +1205,12 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
             if (auto res = pool.GetCoordinate(*document) >> coordinate; !res)
                 return res;
 
-            if (!visited.insert(std::format("{}:{}", coordinate.Group, coordinate.Artifact)).second)
+            const auto key = std::format(
+                "{}:{}",
+                coordinate.Group,
+                coordinate.Artifact);
+
+            if (!visited.insert(key).second)
                 continue;
 
             bool any = false;
@@ -1175,7 +1227,7 @@ toolkit::result<std::unordered_set<kompose::MavenCoordinate>> kompose::resolve_t
             if (!any)
                 tree.insert(coordinate);
 
-            std::unordered_set<const MavenDocument *> dependencies;
+            std::unordered_set<const MavenEffectiveDocument *> dependencies;
             if (auto res = pool.GetDependencies(*document, scopes) >> dependencies; !res)
                 return res;
 
