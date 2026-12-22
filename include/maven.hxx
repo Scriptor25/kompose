@@ -90,6 +90,13 @@ namespace kompose
     uint8_t operator&(MavenDependencyScope a, uint8_t b);
     uint8_t operator&(MavenDependencyScope a, MavenDependencyScope b);
 
+    struct MavenDocumentParent
+    {
+        std::string Group;
+        std::string Artifact;
+        std::string Version;
+    };
+
     struct MavenDocumentDependencyExclusion
     {
         std::string Group;
@@ -110,11 +117,57 @@ namespace kompose
         std::vector<MavenDocumentDependencyExclusion> Exclusions;
     };
 
-    struct MavenDocumentParent
+    struct MavenDocumentProfileActivationByDefault
     {
-        std::string Group;
-        std::string Artifact;
-        std::string Version;
+        bool Value{};
+    };
+
+    struct MavenDocumentProfileActivationByJdk
+    {
+        std::string Value;
+    };
+
+    struct MavenDocumentProfileActivationByOs
+    {
+        std::optional<std::string> Name;
+        std::optional<std::string> Family;
+        std::optional<std::string> Arch;
+        std::optional<std::string> Version;
+    };
+
+    struct MavenDocumentProfileActivationByProperty
+    {
+        std::string Name;
+        std::optional<std::string> Value;
+    };
+
+    struct MavenDocumentProfileActivationByFile
+    {
+        std::optional<std::string> Exists;
+        std::optional<std::string> Missing;
+    };
+
+    struct MavenDocumentProfileActivation
+    {
+        std::vector<
+            std::variant<
+                MavenDocumentProfileActivationByDefault,
+                MavenDocumentProfileActivationByJdk,
+                MavenDocumentProfileActivationByOs,
+                MavenDocumentProfileActivationByProperty,
+                MavenDocumentProfileActivationByFile
+            >
+        > By;
+    };
+
+    struct MavenDocumentProfile
+    {
+        std::string Id;
+        MavenDocumentProfileActivation Activation;
+        std::vector<std::string> Modules;
+        std::vector<MavenDocumentDependency> DependencyManagement;
+        std::vector<MavenDocumentDependency> Dependencies;
+        std::unordered_map<std::string, std::string> Properties;
     };
 
     struct MavenDocument
@@ -122,17 +175,12 @@ namespace kompose
         std::optional<std::string> Group;
         std::optional<std::string> Artifact;
         std::optional<std::string> Version;
-
         std::string Packaging = "jar";
-
         std::vector<std::string> Modules;
-
         std::optional<MavenDocumentParent> Parent;
-
         std::vector<MavenDocumentDependency> DependencyManagement;
-
         std::vector<MavenDocumentDependency> Dependencies;
-
+        std::vector<MavenDocumentProfile> Profiles;
         std::unordered_map<std::string, std::string> Properties;
     };
 
@@ -250,5 +298,47 @@ namespace data
     struct serializer<xml::element, kompose::MavenDependencyScope>
     {
         static bool from_data(const xml::element &element, kompose::MavenDependencyScope &value);
+    };
+
+    template<>
+    struct serializer<xml::element, kompose::MavenDocumentProfile>
+    {
+        static bool from_data(const xml::element &element, kompose::MavenDocumentProfile &value);
+    };
+
+    template<>
+    struct serializer<xml::element, kompose::MavenDocumentProfileActivation>
+    {
+        static bool from_data(const xml::element &element, kompose::MavenDocumentProfileActivation &value);
+    };
+
+    template<>
+    struct serializer<xml::element, kompose::MavenDocumentProfileActivationByDefault>
+    {
+        static bool from_data(const xml::element &element, kompose::MavenDocumentProfileActivationByDefault &value);
+    };
+
+    template<>
+    struct serializer<xml::element, kompose::MavenDocumentProfileActivationByJdk>
+    {
+        static bool from_data(const xml::element &element, kompose::MavenDocumentProfileActivationByJdk &value);
+    };
+
+    template<>
+    struct serializer<xml::element, kompose::MavenDocumentProfileActivationByOs>
+    {
+        static bool from_data(const xml::element &element, kompose::MavenDocumentProfileActivationByOs &value);
+    };
+
+    template<>
+    struct serializer<xml::element, kompose::MavenDocumentProfileActivationByProperty>
+    {
+        static bool from_data(const xml::element &element, kompose::MavenDocumentProfileActivationByProperty &value);
+    };
+
+    template<>
+    struct serializer<xml::element, kompose::MavenDocumentProfileActivationByFile>
+    {
+        static bool from_data(const xml::element &element, kompose::MavenDocumentProfileActivationByFile &value);
     };
 }

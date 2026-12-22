@@ -463,6 +463,9 @@ toolkit::result<std::string> kompose::MavenDocumentPool::Interpolate(
         if (auto res = GetProperty(self, key) >> replacement; !res)
             return res;
 
+        if (auto res = Interpolate(self, replacement) >> replacement; !res)
+            return res;
+
         result += replacement;
         i = end + 1;
     }
@@ -1006,15 +1009,20 @@ bool data::serializer<xml::element, kompose::MavenDocument>::from_data(
 
     if (const auto *group_element = element.find("groupId"))
         value.Group = group_element->get_text();
+
     if (const auto *artifact_element = element.find("artifactId"))
         value.Artifact = artifact_element->get_text();
+
     if (const auto *version_element = element.find("version"))
         value.Version = version_element->get_text();
+
     if (const auto *packaging_element = element.find("packaging"))
         value.Packaging = packaging_element->get_text();
+
     if (const auto *modules_element = element.find("modules"))
         for (const auto *module_element : modules_element->find_all("module"))
             value.Modules.push_back(module_element->get_text());
+
     if (const auto *parent_element = element.find("parent"))
     {
         kompose::MavenDocumentParent parent;
@@ -1022,6 +1030,7 @@ bool data::serializer<xml::element, kompose::MavenDocument>::from_data(
             return false;
         value.Parent = std::move(parent);
     }
+
     if (const auto *dependency_management_element = element.find("dependencyManagement"))
         if (const auto *dependencies_element = dependency_management_element->find("dependencies"))
             for (const auto *dependency_element : dependencies_element->find_all("dependency"))
@@ -1031,6 +1040,7 @@ bool data::serializer<xml::element, kompose::MavenDocument>::from_data(
                     return false;
                 value.DependencyManagement.push_back(std::move(dependency));
             }
+
     if (const auto *dependencies_element = element.find("dependencies"))
         for (const auto *dependency_element : dependencies_element->find_all("dependency"))
         {
@@ -1039,6 +1049,16 @@ bool data::serializer<xml::element, kompose::MavenDocument>::from_data(
                 return false;
             value.Dependencies.push_back(std::move(dependency));
         }
+
+    if (const auto *profiles_element = element.find("profiles"))
+        for (const auto *profile_element : profiles_element->find_all("profile"))
+        {
+            kompose::MavenDocumentProfile profile;
+            if (!(*profile_element >> profile))
+                return false;
+            value.Profiles.push_back(std::move(profile));
+        }
+
     if (const auto *properties_element = element.find("properties"))
         for (const auto *property_element : properties_element->elements)
             value.Properties[property_element->tag] = property_element->get_text();
@@ -1120,14 +1140,11 @@ bool data::serializer<xml::element, kompose::MavenDocumentDependencyExclusion>::
     if (element.tag != "exclusion")
         return false;
 
-    const auto *group_element = element.find("groupId");
-    const auto *artifact_element = element.find("artifactId");
+    if (const auto *group_element = element.find("groupId"))
+        value.Group = group_element->get_text();
 
-    if (!group_element || !artifact_element)
-        return false;
-
-    value.Group = group_element->get_text();
-    value.Artifact = artifact_element->get_text();
+    if (const auto *artifact_element = element.find("artifactId"))
+        value.Artifact = artifact_element->get_text();
 
     return true;
 }
@@ -1158,4 +1175,174 @@ bool data::serializer<xml::element, kompose::MavenDependencyScope>::from_data(
     }
 
     return false;
+}
+
+bool data::serializer<xml::element, kompose::MavenDocumentProfile>::from_data(
+    const xml::element &element,
+    kompose::MavenDocumentProfile &value)
+{
+    if (element.tag != "profile")
+        return false;
+
+    if (const auto *id_element = element.find("id"))
+        value.Id = id_element->get_text();
+
+    if (const auto *activation_element = element.find("activation"))
+        if (!(*activation_element >> value.Activation))
+            return false;
+
+    if (const auto *modules_element = element.find("modules"))
+        for (const auto *module_element : modules_element->find_all("module"))
+            value.Modules.push_back(module_element->get_text());
+
+    if (const auto *dependency_management_element = element.find("dependencyManagement"))
+        if (const auto *dependencies_element = dependency_management_element->find("dependencies"))
+            for (const auto *dependency_element : dependencies_element->find_all("dependency"))
+            {
+                kompose::MavenDocumentDependency dependency;
+                if (!(*dependency_element >> dependency))
+                    return false;
+                value.DependencyManagement.push_back(std::move(dependency));
+            }
+
+    if (const auto *dependencies_element = element.find("dependencies"))
+        for (const auto *dependency_element : dependencies_element->find_all("dependency"))
+        {
+            kompose::MavenDocumentDependency dependency;
+            if (!(*dependency_element >> dependency))
+                return false;
+            value.Dependencies.push_back(std::move(dependency));
+        }
+
+    if (const auto *properties_element = element.find("properties"))
+        for (const auto *property_element : properties_element->elements)
+            value.Properties[property_element->tag] = property_element->get_text();
+
+    return true;
+}
+
+bool data::serializer<xml::element, kompose::MavenDocumentProfileActivation>::from_data(
+    const xml::element &element,
+    kompose::MavenDocumentProfileActivation &value)
+{
+    if (element.tag != "activation")
+        return false;
+
+    for (const auto *default_element : element.find_all("activeByDefault"))
+    {
+        kompose::MavenDocumentProfileActivationByDefault by;
+        if (!(*default_element >> by))
+            return false;
+        value.By.emplace_back(by);
+    }
+
+    for (const auto *jdk_element : element.find_all("jdk"))
+    {
+        kompose::MavenDocumentProfileActivationByJdk by;
+        if (!(*jdk_element >> by))
+            return false;
+        value.By.emplace_back(std::move(by));
+    }
+
+    for (const auto *os_element : element.find_all("os"))
+    {
+        kompose::MavenDocumentProfileActivationByOs by;
+        if (!(*os_element >> by))
+            return false;
+        value.By.emplace_back(std::move(by));
+    }
+
+    for (const auto *property_element : element.find_all("property"))
+    {
+        kompose::MavenDocumentProfileActivationByProperty by;
+        if (!(*property_element >> by))
+            return false;
+        value.By.emplace_back(std::move(by));
+    }
+
+    for (const auto *file_element : element.find_all("file"))
+    {
+        kompose::MavenDocumentProfileActivationByFile by;
+        if (!(*file_element >> by))
+            return false;
+        value.By.emplace_back(std::move(by));
+    }
+
+    return true;
+}
+
+bool data::serializer<xml::element, kompose::MavenDocumentProfileActivationByDefault>::from_data(
+    const xml::element &element,
+    kompose::MavenDocumentProfileActivationByDefault &value)
+{
+    if (element.tag != "activeByDefault")
+        return false;
+
+    value.Value = element.get_text() == "true";
+    return true;
+}
+
+bool data::serializer<xml::element, kompose::MavenDocumentProfileActivationByJdk>::from_data(
+    const xml::element &element,
+    kompose::MavenDocumentProfileActivationByJdk &value)
+{
+    if (element.tag != "jdk")
+        return false;
+
+    value.Value = element.get_text();
+    return true;
+}
+
+bool data::serializer<xml::element, kompose::MavenDocumentProfileActivationByOs>::from_data(
+    const xml::element &element,
+    kompose::MavenDocumentProfileActivationByOs &value)
+{
+    if (element.tag != "os")
+        return false;
+
+    if (const auto *name_element = element.find("name"))
+        value.Name = name_element->get_text();
+
+    if (const auto *family_element = element.find("family"))
+        value.Family = family_element->get_text();
+
+    if (const auto *arch_element = element.find("arch"))
+        value.Arch = arch_element->get_text();
+
+    if (const auto *version_element = element.find("version"))
+        value.Version = version_element->get_text();
+
+    return true;
+}
+
+bool data::serializer<xml::element, kompose::MavenDocumentProfileActivationByProperty>::from_data(
+    const xml::element &element,
+    kompose::MavenDocumentProfileActivationByProperty &value)
+{
+    if (element.tag != "property")
+        return false;
+
+    if (const auto *name_element = element.find("name"))
+        value.Name = name_element->get_text();
+
+    if (const auto *value_element = element.find("value"))
+        value.Value = value_element->get_text();
+
+    return true;
+}
+
+bool data::serializer<xml::element, kompose::MavenDocumentProfileActivationByFile>::from_data(
+    const xml::element &element,
+    kompose::MavenDocumentProfileActivationByFile &value)
+{
+    if (element.tag != "file")
+        return false;
+
+    if (const auto *exists_element = element.find("exists"))
+        value.Exists = exists_element->get_text();
+
+    if (const auto *missing_element = element.find("missing"))
+        value.Missing = missing_element->get_text();
+
+    return true;
 }
