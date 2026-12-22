@@ -147,6 +147,7 @@ namespace kompose
 
     struct DependenciesConfig
     {
+        DependencyConfig Common;
         DependencyConfig Compile;
         DependencyConfig Runtime;
     };

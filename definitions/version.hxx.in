@@ -1,6 +1,13 @@
 #pragma once
 
-constexpr const char *PROJECT_NAME = "@PROJECT_NAME@";
-constexpr const char *PROJECT_TITLE = "@PROJECT_TITLE@";
-constexpr const char *PROJECT_VERSION = "@KOMPOSE_PROJECT_VERSION@";
-constexpr const char *PROJECT_BUILD_DATE = "@PROJECT_BUILD_DATE@";
+#include <string_view>
+
+constexpr std::string_view PROJECT_NAME = "@PROJECT_NAME@";
+constexpr std::string_view PROJECT_TITLE = "@PROJECT_TITLE@";
+constexpr std::string_view PROJECT_VERSION = "@KOMPOSE_PROJECT_VERSION@";
+constexpr std::string_view PROJECT_BUILD_DATE = "@PROJECT_BUILD_DATE@";
+
+constexpr std::string_view JAVA_OS_NAME = "@JAVA_OS_NAME@";
+constexpr std::string_view JAVA_OS_VERSION = "@JAVA_OS_VERSION@";
+constexpr std::string_view JAVA_OS_FAMILY = "@JAVA_OS_FAMILY@";
+constexpr std::string_view JAVA_OS_ARCH = "@JAVA_OS_ARCH@";

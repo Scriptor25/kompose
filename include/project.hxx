@@ -39,6 +39,7 @@ namespace kompose
         std::filesystem::path Source;
         std::filesystem::path Build;
 
+        Dependency Common;
         Dependency Compile;
         Dependency Runtime;
 

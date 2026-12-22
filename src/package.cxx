@@ -344,7 +344,7 @@ toolkit::result<> kompose::package(
             const auto *source_set = queue.front();
             source_sets.insert(source_set);
 
-            for (const auto *dependency : source_set->Compile.Modules)
+            for (const auto *dependency : source_set->Common.Modules)
                 for (const auto *set : dependency->GetSourceSets(false))
                     queue.push(set);
             for (const auto *dependency : source_set->Runtime.Modules)
@@ -358,7 +358,7 @@ toolkit::result<> kompose::package(
         std::unordered_set<MavenCoordinate> coordinates;
         for (const auto *source_set : source_sets)
         {
-            coordinates.insert(source_set->Compile.Maven.begin(), source_set->Compile.Maven.end());
+            coordinates.insert(source_set->Common.Maven.begin(), source_set->Common.Maven.end());
             coordinates.insert(source_set->Runtime.Maven.begin(), source_set->Runtime.Maven.end());
         }
 
@@ -366,7 +366,7 @@ toolkit::result<> kompose::package(
         if (auto res = resolve(
                            project,
                            client,
-                           MavenResolveScope::ResolveAll,
+                           MavenResolveScope::Runtime,
                            coordinates
                        ) >> jar_paths; !res)
             return res;

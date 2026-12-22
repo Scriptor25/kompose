@@ -115,7 +115,7 @@ toolkit::result<> kompose::install(
     // only install non-test source sets
     for (const auto *source_set : module.GetSourceSets(false))
     {
-        for (const auto *dependency : source_set->Compile.Modules)
+        for (const auto *dependency : source_set->Common.Modules)
         {
             dependencies += std::format(
                 dependency_template,
@@ -124,7 +124,7 @@ toolkit::result<> kompose::install(
                 dependency->Artifact.Version,
                 "compile");
         }
-        for (const auto &dependency : source_set->Compile.Maven)
+        for (const auto &dependency : source_set->Common.Maven)
         {
             if (dependency.Classifier)
                 dependencies += std::format(
@@ -141,6 +141,34 @@ toolkit::result<> kompose::install(
                     dependency.Artifact,
                     dependency.Version,
                     "compile");
+        }
+
+        for (const auto *dependency : source_set->Compile.Modules)
+        {
+            dependencies += std::format(
+                dependency_template,
+                dependency->Artifact.Group,
+                dependency->Artifact.Artifact,
+                dependency->Artifact.Version,
+                "provided");
+        }
+        for (const auto &dependency : source_set->Compile.Maven)
+        {
+            if (dependency.Classifier)
+                dependencies += std::format(
+                    dependency_template_classifier,
+                    dependency.Group,
+                    dependency.Artifact,
+                    dependency.Version,
+                    "provided",
+                    *dependency.Classifier);
+            else
+                dependencies += std::format(
+                    dependency_template,
+                    dependency.Group,
+                    dependency.Artifact,
+                    dependency.Version,
+                    "provided");
         }
 
         for (const auto *dependency : source_set->Runtime.Modules)
