@@ -311,17 +311,17 @@ toolkit::result<kompose::MavenCoordinate> kompose::MavenDocumentPool::GetCoordin
     }
     else
     {
-        const MavenDocumentDependency *managed;
+        std::optional<MavenCoordinate> managed;
         if (auto res = FindManagedDependency(self, dependency) >> managed; !res)
             return res;
 
-        if (!managed || !managed->Version)
+        if (!managed)
             return toolkit::make_error(
                 "missing version for maven dependency '{}:{}'",
                 dependency.Group,
                 dependency.Artifact);
 
-        version = *managed->Version;
+        version = managed->Version;
     }
 
     std::optional<std::string> classifier;
@@ -545,7 +545,7 @@ toolkit::result<std::unordered_set<const kompose::MavenDocument *>> kompose::Mav
     return GetDependencies(self, static_cast<uint8_t>(scope));
 }
 
-toolkit::result<const kompose::MavenDocumentDependency *> kompose::MavenDocumentPool::FindManagedDependency(
+toolkit::result<std::optional<kompose::MavenCoordinate>> kompose::MavenDocumentPool::FindManagedDependency(
     const MavenDocument &self,
     const MavenDocumentDependency &dependency) const
 {
@@ -569,7 +569,7 @@ toolkit::result<const kompose::MavenDocumentDependency *> kompose::MavenDocument
         if (managed_coordinate.Classifier != dependency_coordinate.Classifier)
             continue;
 
-        return &managed;
+        return std::optional(std::move(managed_coordinate));
     }
 
     for (const auto &managed : self.DependencyManagement)
@@ -591,7 +591,7 @@ toolkit::result<const kompose::MavenDocumentDependency *> kompose::MavenDocument
         if (!bom)
             continue;
 
-        const MavenDocumentDependency *result;
+        std::optional<MavenCoordinate> result;
         if (auto res = FindManagedDependency(*bom, dependency) >> result; !res)
             return res;
 
@@ -606,7 +606,7 @@ toolkit::result<const kompose::MavenDocumentDependency *> kompose::MavenDocument
     if (parent)
         return FindManagedDependency(*parent, dependency);
 
-    return nullptr;
+    return std::optional<MavenCoordinate>();
 }
 
 bool kompose::MatchesProfileConditions(
@@ -625,20 +625,26 @@ bool kompose::MatchesProfileConditions(
 
             bool operator()(const MavenDocumentProfileActivationByJdk &by) const
             {
-                return !with_default && by.Value == context.JdkVersion;
+                // TODO: negation
+                // TODO: version range
+                return with_default || by.Value == context.JdkVersion;
             }
 
             bool operator()(const MavenDocumentProfileActivationByOs &by) const
             {
                 if (with_default)
-                    return false;
+                    return true;
 
+                // TODO: negation
                 if (by.Name && *by.Name != context.OsName)
                     return false;
+                // TODO: negation
                 if (by.Family && *by.Family != context.OsFamily)
                     return false;
+                // TODO: negation
                 if (by.Arch && *by.Arch != context.OsArch)
                     return false;
+                // TODO: negation
                 if (by.Version && *by.Version != context.OsVersion)
                     return false;
 
@@ -648,7 +654,7 @@ bool kompose::MatchesProfileConditions(
             bool operator()(const MavenDocumentProfileActivationByProperty &by) const
             {
                 if (with_default)
-                    return false;
+                    return true;
 
                 if (!by.Value)
                 {
@@ -675,7 +681,7 @@ bool kompose::MatchesProfileConditions(
             bool operator()(const MavenDocumentProfileActivationByFile &by) const
             {
                 if (with_default)
-                    return false;
+                    return true;
 
                 if (by.Exists && by.Missing)
                     return false;
@@ -697,7 +703,8 @@ bool kompose::MatchesProfileConditions(
                     negate = true;
                 }
 
-                const auto exists = std::filesystem::exists(name);
+                // TODO: interpolation
+                const auto exists = std::filesystem::exists(context.BaseDirectory / name);
 
                 return negate ? !exists : exists;
             }
@@ -711,11 +718,11 @@ bool kompose::MatchesProfileConditions(
             .with_default = with_default,
         };
 
-        if (std::visit(visitor, by))
-            return true;
+        if (!std::visit(visitor, by))
+            return false;
     }
 
-    return false;
+    return true;
 }
 
 std::vector<const kompose::MavenDocumentProfile *> kompose::GetActiveProfiles(
@@ -771,6 +778,7 @@ toolkit::result<kompose::MavenEffectiveDocument> kompose::BuildEffectiveDocument
         .Version              = document.Version,
         .Packaging            = document.Packaging,
         .Modules              = document.Modules,
+        .Parent               = document.Parent,
         .DependencyManagement = document.DependencyManagement,
         .Dependencies         = document.Dependencies,
         .Properties           = document.Properties,
@@ -790,9 +798,9 @@ toolkit::result<kompose::MavenEffectiveDocument> kompose::BuildEffectiveDocument
             effective.Dependencies.end(),
             profile->Dependencies.begin(),
             profile->Dependencies.end());
-        effective.Properties.insert(
-            profile->Properties.begin(),
-            profile->Properties.end());
+
+        for (const auto &[key, value] : profile->Properties)
+            effective.Properties.insert_or_assign(key, value);
     }
 
     return effective;

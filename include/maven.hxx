@@ -205,6 +205,8 @@ namespace kompose
 
         std::vector<std::string> Modules;
 
+        std::optional<MavenDocumentParent> Parent;
+
         std::vector<MavenDocumentDependency> DependencyManagement;
         std::vector<MavenDocumentDependency> Dependencies;
 
@@ -263,7 +265,7 @@ namespace kompose
             const MavenDocument &self,
             MavenDependencyScope scope) const;
 
-        [[nodiscard]] toolkit::result<const MavenDocumentDependency *> FindManagedDependency(
+        [[nodiscard]] toolkit::result<std::optional<MavenCoordinate>> FindManagedDependency(
             const MavenDocument &self,
             const MavenDocumentDependency &dependency) const;
 
