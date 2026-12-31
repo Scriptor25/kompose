@@ -17,6 +17,8 @@ void kompose::CommonCompilerConfigData::Merge(const CommonCompilerConfigData &da
     if (!Progressive)
         Progressive = data.Progressive;
     PluginOptions.insert(data.PluginOptions.begin(), data.PluginOptions.end());
+    if (!MultiPlatform)
+        MultiPlatform = data.MultiPlatform;
     Extra.insert(Extra.end(), data.Extra.begin(), data.Extra.end());
 }
 
@@ -346,7 +348,11 @@ bool data::serializer<toml::node, kompose::CommonCompilerConfigData>::from_data(
 
     ok &= from_data_opt(node["optIn"], value.OptIn);
     ok &= node["progressive"] >> value.Progressive;
+
     ok &= from_data_opt(node["pluginOptions"], value.PluginOptions);
+
+    ok &= node["multiPlatform"] >> value.MultiPlatform;
+
     ok &= from_data_opt(node["extra"], value.Extra);
 
     return ok;

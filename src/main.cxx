@@ -197,8 +197,6 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
                 source_set.Compiler.Platform = module_config.CompilerConfig.Platform;
             if (source_set.Compiler.Platform == kompose::KotlinCompilerPlatform::None)
                 source_set.Compiler.Platform = project_config.CompilerConfig.Platform;
-            if (source_set.Compiler.Platform == kompose::KotlinCompilerPlatform::None)
-                source_set.Compiler.Platform = kompose::KotlinCompilerPlatform::Jvm;
 
             auto common = source_set_config.CompilerConfig.Common;
             common.Merge(module_config.CompilerConfig.Common);
@@ -207,6 +205,8 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
 
             switch (source_set.Compiler.Platform)
             {
+            case kompose::KotlinCompilerPlatform::None:
+                break;
             case kompose::KotlinCompilerPlatform::Jvm:
             {
                 auto data = source_set_config.CompilerConfig.Jvm;
@@ -231,8 +231,6 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
                 source_set.Compiler.Data = std::move(data);
                 break;
             }
-            default:
-                break;
             }
 
             for (const auto &id : source_set_config.Include)

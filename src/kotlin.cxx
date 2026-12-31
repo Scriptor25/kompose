@@ -23,12 +23,12 @@ kompose::Process kompose::KotlinCommand::Build() const
         args.emplace_back("-language-version");
         args.push_back(*LanguageVersion);
     }
-    for (auto &entry : OptIn)
+    for (const auto &entry : OptIn)
     {
         args.emplace_back("-opt-in");
         args.push_back(entry);
     }
-    for (auto &[fst, snd] : PluginOptions)
+    for (const auto &[fst, snd] : PluginOptions)
     {
         args.emplace_back("-P");
         args.push_back(fst + '=' + snd);
@@ -51,7 +51,7 @@ kompose::Process kompose::KotlinCommand::Build() const
         args.emplace_back("-Xallow-reified-type-in-catch");
     if (CollectionLiterals)
         args.emplace_back("-Xcollection-literals");
-    for (auto &[fst, snd] : CompilerPluginOrder)
+    for (const auto &[fst, snd] : CompilerPluginOrder)
     {
         args.emplace_back("-X-compiler-plugin-order");
         args.push_back(fst + '>' + snd);
@@ -117,7 +117,7 @@ kompose::Process kompose::KotlinCommand::Build() const
         args.emplace_back("-Wextra");
     if (RenderInternalDiagnosticNames)
         args.emplace_back("-Xrender-internal-diagnostic-names");
-    for (auto &[fst, snd] : WarningLevel)
+    for (const auto &[fst, snd] : WarningLevel)
     {
         std::string name;
         switch (snd)
@@ -135,6 +135,10 @@ kompose::Process kompose::KotlinCommand::Build() const
         args.emplace_back("-Xwarning-level");
         args.push_back(fst + ':' + name);
     }
+    if (MultiPlatform)
+        args.emplace_back("-Xmulti-platform");
+    for (const auto &entry : CommonSources)
+        args.push_back("-Xcommon-sources=" + entry);
 
 #pragma endregion
 
@@ -236,7 +240,7 @@ kompose::Process kompose::KotlinCommand::Build() const
     }
     if (JvmExposeBoxed)
         args.emplace_back("-Xjvm-expose-boxed");
-    for (auto &[fst, snd] : JvmNullabilityAnnotations)
+    for (const auto &[fst, snd] : JvmNullabilityAnnotations)
     {
         args.emplace_back("-Xnullability-annotations");
 
@@ -503,11 +507,11 @@ kompose::Process kompose::KotlinCommand::Build() const
 
 #pragma endregion
 
-    for (auto &input : Input)
-        args.push_back(input);
-
     for (auto &arg : Extra)
         args.push_back(arg);
+
+    for (auto &input : Input)
+        args.push_back(input);
 
     return { .Args = std::move(args) };
 }

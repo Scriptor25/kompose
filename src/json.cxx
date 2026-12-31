@@ -189,6 +189,7 @@ void data::serializer<json::node, kompose::CommonCompilerConfigData>::to_data(
         { "opt_in", value.OptIn },
         { "progressive", value.Progressive.value_or(false) },
         { "plugin_options", value.PluginOptions },
+        { "multi_platform", value.MultiPlatform.value_or(false) },
         { "extra", value.Extra },
     };
 }
@@ -213,7 +214,7 @@ void data::serializer<json::node, kompose::JvmCompilerConfigData>::to_data(
         { "nullability_annotations", value.NullabilityAnnotations },
         { "enable_preview", value.EnablePreview.value_or(false) },
         { "extra", value.Extra },
-        { "java_extra", value.JavaExtra }
+        { "java_extra", value.JavaExtra },
     };
 }
 
