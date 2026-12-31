@@ -197,8 +197,6 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
                 source_set.Compiler.Platform = module_config.CompilerConfig.Platform;
             if (source_set.Compiler.Platform == kompose::KotlinCompilerPlatform::None)
                 source_set.Compiler.Platform = project_config.CompilerConfig.Platform;
-            if (source_set.Compiler.Platform == kompose::KotlinCompilerPlatform::None)
-                source_set.Compiler.Platform = kompose::KotlinCompilerPlatform::Jvm;
 
             auto common = source_set_config.CompilerConfig.Common;
             common.Merge(module_config.CompilerConfig.Common);
@@ -207,6 +205,8 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
 
             switch (source_set.Compiler.Platform)
             {
+            case kompose::KotlinCompilerPlatform::None:
+                break;
             case kompose::KotlinCompilerPlatform::Jvm:
             {
                 auto data = source_set_config.CompilerConfig.Jvm;
@@ -231,8 +231,6 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
                 source_set.Compiler.Data = std::move(data);
                 break;
             }
-            default:
-                break;
             }
 
             for (const auto &id : source_set_config.Include)
@@ -363,31 +361,6 @@ static void task_model(const kompose::Project &project)
                 coordinates.insert(source_set->Common.Maven.begin(), source_set->Common.Maven.end());
             case kompose::MavenResolveScope::OnlyRuntime:
                 coordinates.insert(source_set->Runtime.Maven.begin(), source_set->Runtime.Maven.end());
-                break;
-            }
-
-            switch (scope)
-            {
-            case kompose::MavenResolveScope::All:
-            case kompose::MavenResolveScope::Compile:
-            case kompose::MavenResolveScope::OnlyCompile:
-            {
-                const auto &kotlin_home = source_set->Compiler.Common.KotlinHome;
-                const auto &kotlin_version = source_set->Compiler.Common.KotlinVersion;
-
-                if (!kotlin_home && kotlin_version)
-                {
-                    const kompose::MavenCoordinate compiler_coordinate
-                    {
-                        .Group    = "org.jetbrains.kotlin",
-                        .Artifact = "kotlin-compiler-embeddable",
-                        .Version  = *kotlin_version,
-                    };
-                    coordinates.insert(compiler_coordinate);
-                }
-                break;
-            }
-            default:
                 break;
             }
         }

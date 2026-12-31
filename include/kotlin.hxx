@@ -167,6 +167,10 @@ namespace kompose
         bool RenderInternalDiagnosticNames{};
         /** -Xwarning-level <diagnostic name>:(error|warning|disabled) */
         std::unordered_map<std::string, KotlinWarningLevel> WarningLevel;
+        /** -Xmulti-platform */
+        bool MultiPlatform{};
+        /** -Xcommon-sources <path> */
+        std::unordered_set<std::string> CommonSources;
 
 #pragma endregion
 

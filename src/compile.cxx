@@ -11,10 +11,14 @@ toolkit::result<> kompose::compile(
     const SourceSet &source_set,
     const http::client &client)
 {
+    if (source_set.Compiler.Platform == KotlinCompilerPlatform::None)
+        return {};
+
     const auto destination_path = source_set.Build / "classes";
     const auto fingerprint_path = source_set.Build / "fingerprint";
 
     std::unordered_set<std::string> sources;
+    std::unordered_set<std::string> include;
     Hash hash;
 
     std::queue<const SourceSet *> queue;
@@ -25,22 +29,25 @@ toolkit::result<> kompose::compile(
 
         const auto kotlin_directory = next->Source / "kotlin";
 
-        if (!std::filesystem::exists(kotlin_directory) || std::filesystem::is_empty(kotlin_directory))
-            continue;
-
-        for (const auto &entry : std::filesystem::recursive_directory_iterator(kotlin_directory))
+        if (std::filesystem::exists(kotlin_directory) && !std::filesystem::is_empty(kotlin_directory))
         {
-            if (entry.is_directory())
-                continue;
+            for (const auto &entry : std::filesystem::recursive_directory_iterator(kotlin_directory))
+            {
+                if (entry.is_directory())
+                    continue;
 
-            const auto &path = entry.path();
-            if (!path.has_extension() || path.extension() != ".kt")
-                continue;
+                const auto &path = entry.path();
+                if (!path.has_extension() || path.extension() != ".kt")
+                    continue;
 
-            sources.insert(path);
+                if (next->Compiler.Platform == KotlinCompilerPlatform::None)
+                    sources.insert(path);
+                else
+                    include.insert(path);
 
-            std::ifstream stream(path, std::ios::binary);
-            hash.Push(stream);
+                std::ifstream stream(path, std::ios::binary);
+                hash.Push(stream);
+            }
         }
 
         for (const auto *set : next->Include)
@@ -132,7 +139,7 @@ toolkit::result<> kompose::compile(
         const MavenCoordinate coordinate
         {
             .Group    = "org.jetbrains.kotlin",
-            .Artifact = "kotlin-compiler-embeddable",
+            .Artifact = "kotlin-native-compiler-embeddable",
             .Version  = *kotlin_version,
         };
 
@@ -158,7 +165,21 @@ toolkit::result<> kompose::compile(
         executable.emplace_back("--sun-misc-unsafe-memory-access=allow");
         executable.emplace_back("--class-path");
         executable.push_back(std::move(compiler_class_path_string));
-        executable.emplace_back("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler");
+
+        switch (source_set.Compiler.Platform)
+        {
+        case KotlinCompilerPlatform::Jvm:
+            executable.emplace_back("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler");
+            break;
+        case KotlinCompilerPlatform::Js:
+            executable.emplace_back("org.jetbrains.kotlin.cli.js.K2JSCompiler");
+            break;
+        case KotlinCompilerPlatform::Native:
+            executable.emplace_back("org.jetbrains.kotlin.cli.bc.K2Native");
+            break;
+        case KotlinCompilerPlatform::None:
+            break;
+        }
 
         no_stdlib = true;
     }
@@ -175,6 +196,8 @@ toolkit::result<> kompose::compile(
         .OptIn           = source_set.Compiler.Common.OptIn,
         .PluginOptions   = source_set.Compiler.Common.PluginOptions,
         .Progressive     = source_set.Compiler.Common.Progressive.value_or(false),
+        .MultiPlatform   = source_set.Compiler.Common.MultiPlatform.value_or(false),
+        .CommonSources   = std::move(include),
     };
 
     command.PushExtra(source_set.Compiler.Common.Extra);
@@ -243,7 +266,40 @@ toolkit::result<> kompose::compile(
     {
         const auto &data = std::get<NativeCompilerConfigData>(source_set.Compiler.Data);
 
-        return toolkit::make_error("TODO: platform.native");
+        if (data.EnableAssertions)
+            command.NativeEnableAssertions = *data.EnableAssertions;
+        // command.NativeEntry;
+        if (data.EnableDebug)
+            command.NativeEmitDebugInformation = *data.EnableDebug;
+        if (data.GenerateTestRunner)
+            command.NativeGenerateTestRunner = *data.GenerateTestRunner;
+        if (data.GenerateNoExitTestRunner)
+            command.NativeGenerateNoExitTestRunner = *data.GenerateNoExitTestRunner;
+        // command.NativeIncludeBinaries;
+        command.NativeLibraries = { class_path.begin(), class_path.end() };
+        // command.NativeLibraryVersion;
+        // command.NativeLinkerOptions;
+        // command.NativeManifest;
+        // command.NativeModuleName;
+        // command.NativeBitcodeLibraries;
+        if (data.NoDefaultLibs)
+            command.NativeNoDefaultLibs = *data.NoDefaultLibs;
+        // command.NativeNoMain;
+        // command.NativeNoPack;
+        if (data.NoStdlib)
+            command.NativeNoStdlib = *data.NoStdlib;
+        if (data.EnableOptimizations)
+            command.NativeOptimize = *data.EnableOptimizations;
+        // command.NativeOutput;
+        // command.NativeProduce;
+        // command.NativeRepos;
+        if (data.Target)
+            command.NativeTarget = *data.Target;
+        // command.NativeCcallMode;
+        // command.NativeOverrideKonanProperties;
+
+        command.PushExtra(data.Extra);
+        break;
     }
     default:
         return toolkit::make_error("undefined platform");

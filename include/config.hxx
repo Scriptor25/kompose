@@ -37,7 +37,13 @@ namespace kompose
 
         std::unordered_map<std::string, std::string> PluginOptions;
 
+        std::optional<bool> MultiPlatform;
+
         std::vector<std::string> Extra;
+    };
+
+    struct EmptyCompilerConfigData
+    {
     };
 
     struct JvmCompilerConfigData
