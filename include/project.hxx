@@ -27,7 +27,10 @@ namespace kompose
         KotlinCompilerPlatform Platform{};
         CommonCompilerConfigData Common;
 
-        std::variant<JvmCompilerConfigData, JsCompilerConfigData, NativeCompilerConfigData> Data;
+        std::variant<
+            EmptyCompilerConfigData,
+            JvmCompilerConfigData
+        > Data;
     };
 
     struct SourceSet
@@ -46,7 +49,6 @@ namespace kompose
         KotlinCompiler Compiler;
 
         bool Test;
-        std::unordered_set<const SourceSet *> Include;
     };
 
     struct ApplicationModuleData
@@ -226,27 +228,19 @@ struct data::serializer<json::node, kompose::CommonCompilerConfigData>
 };
 
 template<>
+struct data::serializer<json::node, kompose::EmptyCompilerConfigData>
+{
+    static void to_data(
+        json::node &node,
+        const kompose::EmptyCompilerConfigData &value);
+};
+
+template<>
 struct data::serializer<json::node, kompose::JvmCompilerConfigData>
 {
     static void to_data(
         json::node &node,
         const kompose::JvmCompilerConfigData &value);
-};
-
-template<>
-struct data::serializer<json::node, kompose::JsCompilerConfigData>
-{
-    static void to_data(
-        json::node &node,
-        const kompose::JsCompilerConfigData &value);
-};
-
-template<>
-struct data::serializer<json::node, kompose::NativeCompilerConfigData>
-{
-    static void to_data(
-        json::node &node,
-        const kompose::NativeCompilerConfigData &value);
 };
 
 template<>
