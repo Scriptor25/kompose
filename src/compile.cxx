@@ -40,7 +40,7 @@ toolkit::result<> kompose::compile(
                 if (!path.has_extension() || path.extension() != ".kt")
                     continue;
 
-                if (next == &source_set)
+                if (next->Compiler.Platform == KotlinCompilerPlatform::None)
                     sources.insert(path);
                 else
                     include.insert(path);
@@ -139,7 +139,7 @@ toolkit::result<> kompose::compile(
         const MavenCoordinate coordinate
         {
             .Group    = "org.jetbrains.kotlin",
-            .Artifact = "kotlin-compiler-embeddable",
+            .Artifact = "kotlin-native-compiler-embeddable",
             .Version  = *kotlin_version,
         };
 
@@ -165,7 +165,21 @@ toolkit::result<> kompose::compile(
         executable.emplace_back("--sun-misc-unsafe-memory-access=allow");
         executable.emplace_back("--class-path");
         executable.push_back(std::move(compiler_class_path_string));
-        executable.emplace_back("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler");
+
+        switch (source_set.Compiler.Platform)
+        {
+        case KotlinCompilerPlatform::Jvm:
+            executable.emplace_back("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler");
+            break;
+        case KotlinCompilerPlatform::Js:
+            executable.emplace_back("org.jetbrains.kotlin.cli.js.K2JSCompiler");
+            break;
+        case KotlinCompilerPlatform::Native:
+            executable.emplace_back("org.jetbrains.kotlin.cli.bc.K2Native");
+            break;
+        case KotlinCompilerPlatform::None:
+            break;
+        }
 
         no_stdlib = true;
     }
@@ -262,7 +276,7 @@ toolkit::result<> kompose::compile(
         if (data.GenerateNoExitTestRunner)
             command.NativeGenerateNoExitTestRunner = *data.GenerateNoExitTestRunner;
         // command.NativeIncludeBinaries;
-        // command.NativeLibraries;
+        command.NativeLibraries = { class_path.begin(), class_path.end() };
         // command.NativeLibraryVersion;
         // command.NativeLinkerOptions;
         // command.NativeManifest;
@@ -279,7 +293,8 @@ toolkit::result<> kompose::compile(
         // command.NativeOutput;
         // command.NativeProduce;
         // command.NativeRepos;
-        // command.NativeTarget;
+        if (data.Target)
+            command.NativeTarget = *data.Target;
         // command.NativeCcallMode;
         // command.NativeOverrideKonanProperties;
 

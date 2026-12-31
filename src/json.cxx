@@ -194,6 +194,13 @@ void data::serializer<json::node, kompose::CommonCompilerConfigData>::to_data(
     };
 }
 
+void data::serializer<json::node, kompose::EmptyCompilerConfigData>::to_data(
+    json::node &node,
+    const kompose::EmptyCompilerConfigData &value)
+{
+    node = json::null{};
+}
+
 void data::serializer<json::node, kompose::JvmCompilerConfigData>::to_data(
     json::node &node,
     const kompose::JvmCompilerConfigData &value)

@@ -363,31 +363,6 @@ static void task_model(const kompose::Project &project)
                 coordinates.insert(source_set->Runtime.Maven.begin(), source_set->Runtime.Maven.end());
                 break;
             }
-
-            switch (scope)
-            {
-            case kompose::MavenResolveScope::All:
-            case kompose::MavenResolveScope::Compile:
-            case kompose::MavenResolveScope::OnlyCompile:
-            {
-                const auto &kotlin_home = source_set->Compiler.Common.KotlinHome;
-                const auto &kotlin_version = source_set->Compiler.Common.KotlinVersion;
-
-                if (!kotlin_home && kotlin_version)
-                {
-                    const kompose::MavenCoordinate compiler_coordinate
-                    {
-                        .Group    = "org.jetbrains.kotlin",
-                        .Artifact = "kotlin-compiler-embeddable",
-                        .Version  = *kotlin_version,
-                    };
-                    coordinates.insert(compiler_coordinate);
-                }
-                break;
-            }
-            default:
-                break;
-            }
         }
     }
 

@@ -42,6 +42,10 @@ namespace kompose
         std::vector<std::string> Extra;
     };
 
+    struct EmptyCompilerConfigData
+    {
+    };
+
     struct JvmCompilerConfigData
     {
         void Merge(const JvmCompilerConfigData &data);
