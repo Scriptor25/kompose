@@ -215,42 +215,8 @@ static const kompose::Module *module_by_id(const kompose::Project &project, cons
                 source_set.Compiler.Data = std::move(data);
                 break;
             }
-            case kompose::KotlinCompilerPlatform::Js:
-            {
-                auto data = source_set_config.CompilerConfig.Js;
-                data.Merge(module_config.CompilerConfig.Js);
-                data.Merge(project_config.CompilerConfig.Js);
-                source_set.Compiler.Data = std::move(data);
-                break;
-            }
-            case kompose::KotlinCompilerPlatform::Native:
-            {
-                auto data = source_set_config.CompilerConfig.Native;
-                data.Merge(module_config.CompilerConfig.Native);
-                data.Merge(project_config.CompilerConfig.Native);
-                source_set.Compiler.Data = std::move(data);
-                break;
-            }
             default:
                 break;
-            }
-
-            for (const auto &id : source_set_config.Include)
-            {
-                const auto it = module.SourceSets.find(id);
-                if (it == module.SourceSets.end())
-                {
-                    std::cerr
-                        << "undefined source set '"
-                        << id
-                        << "' in module '"
-                        << module.Id
-                        << "."
-                        << std::endl;
-                    continue;
-                }
-
-                source_set.Include.insert(&it->second);
             }
         }
     }
@@ -365,31 +331,6 @@ static void task_model(const kompose::Project &project)
                 coordinates.insert(source_set->Runtime.Maven.begin(), source_set->Runtime.Maven.end());
                 break;
             }
-
-            switch (scope)
-            {
-            case kompose::MavenResolveScope::All:
-            case kompose::MavenResolveScope::Compile:
-            case kompose::MavenResolveScope::OnlyCompile:
-            {
-                const auto &kotlin_home = source_set->Compiler.Common.KotlinHome;
-                const auto &kotlin_version = source_set->Compiler.Common.KotlinVersion;
-
-                if (!kotlin_home && kotlin_version)
-                {
-                    const kompose::MavenCoordinate compiler_coordinate
-                    {
-                        .Group    = "org.jetbrains.kotlin",
-                        .Artifact = "kotlin-compiler-embeddable",
-                        .Version  = *kotlin_version,
-                    };
-                    coordinates.insert(compiler_coordinate);
-                }
-                break;
-            }
-            default:
-                break;
-            }
         }
     }
 
@@ -454,13 +395,12 @@ static void task_model(const kompose::Project &project)
         return res;
 
     for (const auto *module : module_path)
-    {
-        std::cerr << "> " << module->Id << ":compile" << std::endl;
-
         for (const auto source_sets = module->GetSourceSets(false); const auto *source_set : source_sets)
+        {
+            std::cerr << "> " << module->Id << ":compile [" << source_set->Id << "]" << std::endl;
             if (auto res = kompose::compile(project, *module, *source_set, client); !res)
                 return res;
-    }
+        }
 
     return {};
 }

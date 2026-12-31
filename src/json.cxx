@@ -80,7 +80,6 @@ void data::serializer<json::node, kompose::SourceSet>::to_data(
             },
         },
         { "compiler", value.Compiler },
-        { "include", value.Include },
         { "test", value.Test },
     };
 }
@@ -193,6 +192,15 @@ void data::serializer<json::node, kompose::CommonCompilerConfigData>::to_data(
     };
 }
 
+void data::serializer<json::node, kompose::EmptyCompilerConfigData>::to_data(
+    json::node &node,
+    const kompose::EmptyCompilerConfigData &value)
+{
+    (void) value;
+
+    node = json::undefined{};
+}
+
 void data::serializer<json::node, kompose::JvmCompilerConfigData>::to_data(
     json::node &node,
     const kompose::JvmCompilerConfigData &value)
@@ -214,48 +222,6 @@ void data::serializer<json::node, kompose::JvmCompilerConfigData>::to_data(
         { "enable_preview", value.EnablePreview.value_or(false) },
         { "extra", value.Extra },
         { "java_extra", value.JavaExtra }
-    };
-}
-
-void data::serializer<json::node, kompose::JsCompilerConfigData>::to_data(
-    json::node &node,
-    const kompose::JsCompilerConfigData &value)
-{
-    node = json::object
-    {
-        { "type", "js" },
-        { "module_kind", value.ModuleKind },
-        { "target", value.Target },
-        { "libraries", value.Libraries },
-        { "output_prefix", value.OutputPrefix },
-        { "output_postfix", value.OutputPostfix },
-        { "source_map_embed_sources", value.SourceMapEmbedSources },
-        { "source_map_names_policy", value.SourceMapNamesPolicy },
-        { "source_map_prefix", value.SourceMapPrefix },
-        { "source_map_base_dirs", value.SourceMapBaseDirs },
-        { "no_stdlib", value.NoStdlib.value_or(false) },
-        { "generate_meta_info", value.GenerateMetaInfo.value_or(false) },
-        { "generate_source_map", value.GenerateSourceMap.value_or(false) },
-        { "extra", value.Extra },
-    };
-}
-
-void data::serializer<json::node, kompose::NativeCompilerConfigData>::to_data(
-    json::node &node,
-    const kompose::NativeCompilerConfigData &value)
-{
-    node = json::object
-    {
-        { "type", "native" },
-        { "target", value.Target },
-        { "enable_debug", value.EnableDebug.value_or(false) },
-        { "enable_assertions", value.EnableAssertions.value_or(false) },
-        { "enable_optimizations", value.EnableOptimizations.value_or(false) },
-        { "no_stdlib", value.NoStdlib.value_or(false) },
-        { "no_default_libs", value.NoDefaultLibs.value_or(false) },
-        { "generate_test_runner", value.GenerateTestRunner.value_or(false) },
-        { "generate_no_exit_test_runner", value.GenerateNoExitTestRunner.value_or(false) },
-        { "extra", value.Extra },
     };
 }
 

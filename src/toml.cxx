@@ -47,54 +47,6 @@ void kompose::JvmCompilerConfigData::Merge(const JvmCompilerConfigData &data)
     JavaExtra.insert(JavaExtra.end(), data.JavaExtra.begin(), data.JavaExtra.end());
 }
 
-void kompose::JsCompilerConfigData::Merge(const JsCompilerConfigData &data)
-{
-    if (!ModuleKind)
-        ModuleKind = data.ModuleKind;
-    if (!Target)
-        Target = data.Target;
-    Libraries.insert(data.Libraries.begin(), data.Libraries.end());
-    if (!OutputPrefix)
-        OutputPrefix = data.OutputPrefix;
-    if (!OutputPostfix)
-        OutputPostfix = data.OutputPostfix;
-    if (!SourceMapEmbedSources)
-        SourceMapEmbedSources = data.SourceMapEmbedSources;
-    if (!SourceMapNamesPolicy)
-        SourceMapNamesPolicy = data.SourceMapNamesPolicy;
-    if (!SourceMapPrefix)
-        SourceMapPrefix = data.SourceMapPrefix;
-    SourceMapBaseDirs.insert(data.SourceMapBaseDirs.begin(), data.SourceMapBaseDirs.end());
-    if (!NoStdlib)
-        NoStdlib = data.NoStdlib;
-    if (!GenerateMetaInfo)
-        GenerateMetaInfo = data.GenerateMetaInfo;
-    if (!GenerateSourceMap)
-        GenerateSourceMap = data.GenerateSourceMap;
-    Extra.insert(Extra.end(), data.Extra.begin(), data.Extra.end());
-}
-
-void kompose::NativeCompilerConfigData::Merge(const NativeCompilerConfigData &data)
-{
-    if (!Target)
-        Target = data.Target;
-    if (!EnableDebug)
-        EnableDebug = data.EnableDebug;
-    if (!EnableAssertions)
-        EnableAssertions = data.EnableAssertions;
-    if (!EnableOptimizations)
-        EnableOptimizations = data.EnableOptimizations;
-    if (!NoStdlib)
-        NoStdlib = data.NoStdlib;
-    if (!NoDefaultLibs)
-        NoDefaultLibs = data.NoDefaultLibs;
-    if (!GenerateTestRunner)
-        GenerateTestRunner = data.GenerateTestRunner;
-    if (!GenerateNoExitTestRunner)
-        GenerateNoExitTestRunner = data.GenerateNoExitTestRunner;
-    Extra.insert(Extra.end(), data.Extra.begin(), data.Extra.end());
-}
-
 void kompose::KotlinCompilerConfig::Merge(const KotlinCompilerConfig &config)
 {
     if (Platform == KotlinCompilerPlatform::None)
@@ -102,8 +54,6 @@ void kompose::KotlinCompilerConfig::Merge(const KotlinCompilerConfig &config)
 
     Common.Merge(config.Common);
     Jvm.Merge(config.Jvm);
-    Js.Merge(config.Js);
-    Native.Merge(config.Native);
 }
 
 bool data::serializer<toml::node, kompose::ProjectConfig>::from_data(
@@ -216,8 +166,6 @@ bool data::serializer<toml::node, kompose::SourceSetConfig>::from_data(
 
     ok &= from_data_opt(node["compiler"], value.CompilerConfig);
 
-    ok &= from_data_opt(node["include"], value.Include);
-
     ok &= from_data_opt(node["test"], value.Test);
 
     return ok;
@@ -300,8 +248,6 @@ bool data::serializer<toml::node, kompose::KotlinCompilerConfig>::from_data(
     ok &= from_data_opt(node["platform"], value.Platform);
     ok &= from_data_opt(node["common"], value.Common);
     ok &= from_data_opt(node["jvm"], value.Jvm);
-    ok &= from_data_opt(node["js"], value.Js);
-    ok &= from_data_opt(node["native"], value.Native);
 
     return ok;
 }
@@ -313,8 +259,6 @@ bool data::serializer<toml::node, kompose::KotlinCompilerPlatform>::from_data(
     static const std::unordered_map<std::string, kompose::KotlinCompilerPlatform> map
     {
         { "jvm", kompose::KotlinCompilerPlatform::Jvm },
-        { "js", kompose::KotlinCompilerPlatform::Js },
-        { "native", kompose::KotlinCompilerPlatform::Native },
     };
 
     std::string key;
@@ -378,65 +322,6 @@ bool data::serializer<toml::node, kompose::JvmCompilerConfigData>::from_data(
 
     ok &= from_data_opt(node["extra"], value.Extra);
     ok &= from_data_opt(node["javaExtra"], value.JavaExtra);
-
-    return ok;
-}
-
-bool data::serializer<toml::node, kompose::JsCompilerConfigData>::from_data(
-    const toml::node &node,
-    kompose::JsCompilerConfigData &value)
-{
-    if (!node.is<toml::table>())
-        return false;
-
-    auto ok = true;
-
-    ok &= node["moduleKind"] >> value.ModuleKind;
-    ok &= node["target"] >> value.Target;
-
-    ok &= from_data_opt(node["libraries"], value.Libraries);
-
-    ok &= node["outputPrefix"] >> value.OutputPrefix;
-    ok &= node["outputPostfix"] >> value.OutputPostfix;
-
-    ok &= node["sourceMapEmbedSources"] >> value.SourceMapEmbedSources;
-    ok &= node["sourceMapNamesPolicy"] >> value.SourceMapNamesPolicy;
-    ok &= node["sourceMapPrefix"] >> value.SourceMapPrefix;
-
-    ok &= from_data_opt(node["sourceMapBaseDirs"], value.SourceMapBaseDirs);
-
-    ok &= node["noStdlib"] >> value.NoStdlib;
-
-    ok &= node["generateMetaInfo"] >> value.GenerateMetaInfo;
-    ok &= node["generateSourceMap"] >> value.GenerateSourceMap;
-
-    ok &= from_data_opt(node["extra"], value.Extra);
-
-    return ok;
-}
-
-bool data::serializer<toml::node, kompose::NativeCompilerConfigData>::from_data(
-    const toml::node &node,
-    kompose::NativeCompilerConfigData &value)
-{
-    if (!node.is<toml::table>())
-        return false;
-
-    auto ok = true;
-
-    ok &= node["target"] >> value.Target;
-
-    ok &= node["enableDebug"] >> value.EnableDebug;
-    ok &= node["enableAssertions"] >> value.EnableAssertions;
-    ok &= node["enableOptimizations"] >> value.EnableOptimizations;
-
-    ok &= node["noStdlib"] >> value.NoStdlib;
-    ok &= node["noDefaultLibs"] >> value.NoDefaultLibs;
-
-    ok &= node["generateTestRunner"] >> value.GenerateTestRunner;
-    ok &= node["generateNoExitTestRunner"] >> value.GenerateNoExitTestRunner;
-
-    ok &= from_data_opt(node["extra"], value.Extra);
 
     return ok;
 }

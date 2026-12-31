@@ -17,17 +17,9 @@ toolkit::result<> kompose::compile(
     std::unordered_set<std::string> sources;
     Hash hash;
 
-    std::queue<const SourceSet *> queue;
-    queue.push(&source_set);
-    for (; !queue.empty(); queue.pop())
-    {
-        const auto *next = queue.front();
+    const auto kotlin_directory = source_set.Source / "kotlin";
 
-        const auto kotlin_directory = next->Source / "kotlin";
-
-        if (!std::filesystem::exists(kotlin_directory) || std::filesystem::is_empty(kotlin_directory))
-            continue;
-
+    if (std::filesystem::exists(kotlin_directory))
         for (const auto &entry : std::filesystem::recursive_directory_iterator(kotlin_directory))
         {
             if (entry.is_directory())
@@ -42,10 +34,6 @@ toolkit::result<> kompose::compile(
             std::ifstream stream(path, std::ios::binary);
             hash.Push(stream);
         }
-
-        for (const auto *set : next->Include)
-            queue.push(set);
-    }
 
     if (sources.empty())
         return {};
@@ -158,7 +146,16 @@ toolkit::result<> kompose::compile(
         executable.emplace_back("--sun-misc-unsafe-memory-access=allow");
         executable.emplace_back("--class-path");
         executable.push_back(std::move(compiler_class_path_string));
-        executable.emplace_back("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler");
+
+        switch (source_set.Compiler.Platform)
+        {
+        case KotlinCompilerPlatform::Jvm:
+            executable.emplace_back("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler");
+            break;
+
+        case KotlinCompilerPlatform::None:
+            break;
+        }
 
         no_stdlib = true;
     }
@@ -233,20 +230,8 @@ toolkit::result<> kompose::compile(
         command.PushExtra(data.Extra);
         break;
     }
-    case KotlinCompilerPlatform::Js:
-    {
-        const auto &data = std::get<JsCompilerConfigData>(source_set.Compiler.Data);
-
-        return toolkit::make_error("TODO: platform.js");
-    }
-    case KotlinCompilerPlatform::Native:
-    {
-        const auto &data = std::get<NativeCompilerConfigData>(source_set.Compiler.Data);
-
-        return toolkit::make_error("TODO: platform.native");
-    }
     default:
-        return toolkit::make_error("undefined platform");
+        break;
     }
 
     auto process = command.Build();

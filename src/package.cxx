@@ -350,9 +350,6 @@ toolkit::result<> kompose::package(
             for (const auto *dependency : source_set->Runtime.Modules)
                 for (const auto *set : dependency->GetSourceSets(false))
                     queue.push(set);
-
-            for (const auto *include : source_set->Include)
-                queue.push(include);
         }
 
         std::unordered_set<MavenCoordinate> coordinates;

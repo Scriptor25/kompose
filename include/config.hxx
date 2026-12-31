@@ -18,8 +18,6 @@ namespace kompose
     {
         None,
         Jvm,
-        Js,
-        Native,
     };
 
     struct CommonCompilerConfigData
@@ -38,6 +36,10 @@ namespace kompose
         std::unordered_map<std::string, std::string> PluginOptions;
 
         std::vector<std::string> Extra;
+    };
+
+    struct EmptyCompilerConfigData
+    {
     };
 
     struct JvmCompilerConfigData
@@ -61,49 +63,6 @@ namespace kompose
         std::vector<std::string> JavaExtra;
     };
 
-    struct JsCompilerConfigData
-    {
-        void Merge(const JsCompilerConfigData &data);
-
-        std::optional<std::string> ModuleKind;
-        std::optional<std::string> Target;
-        std::unordered_set<std::string> Libraries;
-
-        std::optional<std::filesystem::path> OutputPrefix;
-        std::optional<std::filesystem::path> OutputPostfix;
-
-        std::optional<std::string> SourceMapEmbedSources;
-        std::optional<std::string> SourceMapNamesPolicy;
-        std::optional<std::string> SourceMapPrefix;
-        std::unordered_set<std::filesystem::path> SourceMapBaseDirs;
-
-        std::optional<bool> NoStdlib;
-
-        std::optional<bool> GenerateMetaInfo;
-        std::optional<bool> GenerateSourceMap;
-
-        std::vector<std::string> Extra;
-    };
-
-    struct NativeCompilerConfigData
-    {
-        void Merge(const NativeCompilerConfigData &data);
-
-        std::optional<std::string> Target;
-
-        std::optional<bool> EnableDebug;
-        std::optional<bool> EnableAssertions;
-        std::optional<bool> EnableOptimizations;
-
-        std::optional<bool> NoStdlib;
-        std::optional<bool> NoDefaultLibs;
-
-        std::optional<bool> GenerateTestRunner;
-        std::optional<bool> GenerateNoExitTestRunner;
-
-        std::vector<std::string> Extra;
-    };
-
     struct KotlinCompilerConfig
     {
         void Merge(const KotlinCompilerConfig &config);
@@ -112,8 +71,6 @@ namespace kompose
 
         CommonCompilerConfigData Common;
         JvmCompilerConfigData Jvm;
-        JsCompilerConfigData Js;
-        NativeCompilerConfigData Native;
     };
 
     struct ProjectArtifactConfig
@@ -187,8 +144,7 @@ namespace kompose
     {
         DependenciesConfig Dependencies;
         KotlinCompilerConfig CompilerConfig;
-        std::unordered_set<std::string> Include;
-        bool Test;
+        bool Test{};
     };
 
     struct ModuleConfig
@@ -280,22 +236,6 @@ struct data::serializer<toml::node, kompose::JvmCompilerConfigData>
     static bool from_data(
         const toml::node &node,
         kompose::JvmCompilerConfigData &value);
-};
-
-template<>
-struct data::serializer<toml::node, kompose::JsCompilerConfigData>
-{
-    static bool from_data(
-        const toml::node &node,
-        kompose::JsCompilerConfigData &value);
-};
-
-template<>
-struct data::serializer<toml::node, kompose::NativeCompilerConfigData>
-{
-    static bool from_data(
-        const toml::node &node,
-        kompose::NativeCompilerConfigData &value);
 };
 
 template<>

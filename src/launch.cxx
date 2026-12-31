@@ -52,17 +52,6 @@ toolkit::result<> kompose::launch(
             auto resources_directory = source_set->Source / "resources";
             if (std::filesystem::exists(resources_directory))
                 class_path.insert(resources_directory);
-
-            for (const auto *include : source_set->Include)
-            {
-                auto include_classes_directory = include->Build / "classes";
-                if (std::filesystem::exists(include_classes_directory))
-                    class_path.insert(include_classes_directory);
-
-                auto include_resources_directory = include->Source / "resources";
-                if (std::filesystem::exists(include_resources_directory))
-                    class_path.insert(include_resources_directory);
-            }
         }
 
     {
@@ -172,10 +161,6 @@ toolkit::result<> kompose::launch(
 
         return Process(std::move(args))(std::cout, std::cerr);
     }
-    case KotlinCompilerPlatform::Js:
-        return toolkit::make_error("TODO: platform.js");
-    case KotlinCompilerPlatform::Native:
-        return toolkit::make_error("TODO: platform.native");
     case KotlinCompilerPlatform::None:
         return toolkit::make_error("TODO: platform.none");
     }
